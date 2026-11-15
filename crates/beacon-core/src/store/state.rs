@@ -4,30 +4,19 @@
 //! preferences and unsubscribing. Marking played or unplayed never touches
 //! the queue.
 
+use std::path::Path;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use rusqlite::{OptionalExtension, params};
+use rusqlite::params;
 
 use super::Store;
-use super::rows::{EPISODE_COLUMNS, episode_from_row};
 use crate::error::StoreError;
 use crate::model::{
-    DownloadFilter, Episode, EpisodeChange, EpisodeFilter, EpisodeId, ShowId, ShowPrefs, SortOrder,
+    DownloadFilter, EpisodeChange, EpisodeFilter, EpisodeId, ShowId, ShowPrefs, SortOrder,
 };
 
 impl Store {
-    pub fn episode(&self, id: EpisodeId) -> Result<Option<Episode>, StoreError> {
-        Ok(self
-            .conn
-            .query_row(
-                &format!("{EPISODE_COLUMNS} WHERE id = ?1"),
-                [id.0],
-                episode_from_row,
-            )
-            .optional()?)
-    }
-
     /// Mark one episode played or unplayed. Unplayed starts it from the
     /// beginning again. The seen flag stays as it is, so the blue dot does
     /// not come back.
@@ -166,7 +155,7 @@ impl Store {
     pub fn set_download(
         &self,
         id: EpisodeId,
-        path: Option<&std::path::Path>,
+        path: Option<&Path>,
         now: DateTime<Utc>,
     ) -> Result<(), StoreError> {
         let path = path.map(|p| p.to_string_lossy().into_owned());
@@ -213,42 +202,22 @@ impl Store {
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )?;
         Ok(ShowPrefs {
-            order: match order.as_str() {
-                "oldest" => SortOrder::OldestFirst,
-                _ => SortOrder::NewestFirst,
-            },
-            played: match played.as_str() {
-                "played" => EpisodeFilter::Played,
-                "unplayed" => EpisodeFilter::Unplayed,
-                _ => EpisodeFilter::All,
-            },
-            downloaded: match downloaded.as_str() {
-                "downloaded" => DownloadFilter::Downloaded,
-                "not-downloaded" => DownloadFilter::NotDownloaded,
-                _ => DownloadFilter::All,
-            },
+            order: SortOrder::from_key(&order),
+            played: EpisodeFilter::from_key(&played),
+            downloaded: DownloadFilter::from_key(&downloaded),
         })
     }
 
     pub fn set_show_prefs(&self, show: ShowId, prefs: ShowPrefs) -> Result<(), StoreError> {
-        let order = match prefs.order {
-            SortOrder::NewestFirst => "newest",
-            SortOrder::OldestFirst => "oldest",
-        };
-        let played = match prefs.played {
-            EpisodeFilter::All => "all",
-            EpisodeFilter::Played => "played",
-            EpisodeFilter::Unplayed => "unplayed",
-        };
-        let downloaded = match prefs.downloaded {
-            DownloadFilter::All => "all",
-            DownloadFilter::Downloaded => "downloaded",
-            DownloadFilter::NotDownloaded => "not-downloaded",
-        };
         self.conn.execute(
             "UPDATE shows SET episode_filter = ?2, sort_order = ?3, download_filter = ?4
              WHERE id = ?1",
-            params![show.0, played, order, downloaded],
+            params![
+                show.0,
+                prefs.played.key(),
+                prefs.order.key(),
+                prefs.downloaded.key()
+            ],
         )?;
         Ok(())
     }

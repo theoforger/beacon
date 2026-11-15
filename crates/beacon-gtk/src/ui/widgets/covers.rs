@@ -12,10 +12,10 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
-use gtk::{self, gdk, glib, prelude::*};
+use gtk::{gdk, glib, prelude::*};
 
-use crate::ui::cover_cache::{Key, cached, decode, decode_size, device_pixels, store};
-use crate::ui::widgets::smooth_texture::SmoothTexture;
+use super::cover_cache::{Key, cached, decode, decode_size, device_pixels, store};
+use super::smooth_texture::SmoothTexture;
 
 thread_local! {
     /// Covers being decoded, with the other covers waiting for the same

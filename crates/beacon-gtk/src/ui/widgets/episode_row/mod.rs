@@ -5,7 +5,7 @@
 //! subtitle (without the show, which the cover shows), a progress bar when
 //! partly played, a flat play button and the row menu. Two controls, as the
 //! HIG checklist allows; activating the row opens the details. The
-//! child of a `GtkListView` row (`ui/episode_list.rs`), bound again to
+//! child of a `GtkListView` row (`ui/widgets/episode_list.rs`), bound again to
 //! another episode as the list scrolls; drawn as part of its group's card.
 //!
 //! In selection mode the play button and menu give way to a check box.
@@ -17,15 +17,15 @@ use std::rc::Rc;
 use adw::{prelude::BinExt, subclass::prelude::*};
 use beacon_core::model::EpisodeId;
 use gettextrs::gettext;
-use gtk::{self, gio, glib, pango, prelude::*};
+use gtk::{gio, glib, pango, prelude::*};
 
 use crate::player::PlaybackState;
-use crate::ui::covers::Cover;
 use crate::ui::episode_actions;
 use crate::ui::format;
 use crate::ui::models::{EpisodeItem, RowAction};
-use crate::ui::play_button;
 use crate::ui::selection::Selection;
+use crate::ui::widgets::covers::Cover;
+use crate::ui::widgets::play_button;
 
 mod downloading;
 mod menu;
@@ -62,8 +62,8 @@ thread_local! {
 
 /// Tell the rows whether the window has the narrow layout, where the
 /// cover is smaller and Play is left out, as the details page a tap
-/// away has it (asked by the user 2026-11-08): at 360px the row's fixed
-/// parts left the title about 144px.
+/// away has it: at 360px the row's fixed parts would leave the title about
+/// 144px.
 pub fn set_narrow(narrow: bool) {
     NARROW.set(narrow);
     ROWS.with_borrow(|rows| {
@@ -208,7 +208,7 @@ impl EpisodeRow {
             .build();
         root.set_child(Some(&content));
         // GNOME Podcasts shows the cover on every row; Beacon leaves it out
-        // on a podcast page, where it is the page's own (asked by the user).
+        // on a podcast page, where it is the page's own.
         let size = if NARROW.get() {
             NARROW_COVER_SIZE
         } else {
@@ -247,8 +247,8 @@ impl EpisodeRow {
         title_line.append(&title);
         title_line.append(&check);
 
-        // Body size, a step up from GNOME Podcasts' caption (asked by the
-        // user 2026-11-08), told from the title by weight and dimming.
+        // Body size, a step up from GNOME Podcasts' caption, told from the
+        // title by weight and dimming.
         let subtitle = gtk::Label::builder()
             .xalign(0.0)
             .ellipsize(pango::EllipsizeMode::End)
@@ -381,8 +381,7 @@ impl EpisodeRow {
     }
 
     /// Two lines of title, or one when the progress bar needs the room
-    /// (GNOME Podcasts' `update_progressbar_spacing`); no longer one in wide
-    /// windows (asked by the user 2026-11-08).
+    /// (GNOME Podcasts' `update_progressbar_spacing`), in wide windows too.
     fn fit_title(&self) {
         let Some(parts) = self.imp().parts.get() else {
             return;
@@ -467,8 +466,8 @@ impl EpisodeRow {
         parts.dot.set_visible(state.is_new());
         parts.title.set_label(&episode.info.title);
         parts.check.set_visible(state.played);
-        // A favourite's star, symbolic and dimmed like the played check
-        // (asked by the user 2026-11-08): the Favorites section's icon.
+        // A favourite's star, symbolic and dimmed like the played check: the
+        // Favorites section's icon.
         if state.favorite {
             parts
                 .star
@@ -523,7 +522,7 @@ impl EpisodeRow {
         // reader reads it; a pause, not a symbol.
         parts.name.replace(name.join(&gettext(", ")));
         // Only with a length to measure it against: otherwise the bar could
-        // only stay empty (found in the M5 review).
+        // only stay empty.
         let shown = episode
             .info
             .duration

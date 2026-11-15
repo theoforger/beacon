@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The Queue's Next in Queue card, which lays out its own rows so they can
-//! be reordered by hand (asked by the user 2026-11-10): a row dragged by its
+//! be reordered by hand: a row dragged by its
 //! handle follows the pointer up and down, never out of the card, and the
 //! rows it passes slide out of its way; let go, it settles into its place
 //! and the queue is saved in that order. A list view recycles its rows and
 //! cannot move them like this, so the card is its own widget, one entry of
-//! the Queue's list (`ui/episode_list.rs`). The queue is short, so it holds
+//! the Queue's list (`ui/widgets/episode_list.rs`). The queue is short, so it holds
 //! every row.
 
 use std::cell::{Cell, OnceCell, RefCell};
@@ -15,9 +15,9 @@ use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gtk::{gdk, glib, graphene, gsk};
 
-use crate::ui::episode_list;
+use super::episode_list;
+use super::episode_row::{EpisodeRow, RowSetup};
 use crate::ui::models::{EpisodeItem, RowAction};
-use crate::ui::widgets::episode_row::{EpisodeRow, RowSetup};
 
 /// How long a row takes to slide into its new place.
 const SLIDE_MS: u32 = 200;
@@ -304,9 +304,9 @@ impl QueueCard {
     }
 
     /// Drag a row by its handle. The gesture is the card's, which stays
-    /// still: on the handle, which moves with its row, the pointer was
-    /// measured from a moving point and the row fell behind it, half way
-    /// (found by the user). Captured, so a press on a handle never also
+    /// still: on the handle, which moves with its row, the pointer would be
+    /// measured from a moving point and the row would fall behind it, half
+    /// way. Captured, so a press on a handle never also
     /// opens the row's details.
     fn connect_drag(&self) {
         let gesture = gtk::GestureDrag::builder()

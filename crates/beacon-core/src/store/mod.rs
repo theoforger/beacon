@@ -21,8 +21,7 @@ use crate::error::StoreError;
 use crate::model::{Chapter, Episode, EpisodeId, ParsedEpisode, Show, ShowId, ShowInfo};
 
 /// The schema's changes, in order. A library's `user_version` counts the
-/// ones applied, as rusqlite_migration (used until 2026-11-09) kept it, so
-/// libraries it made carry on.
+/// ones applied.
 const MIGRATIONS: [&str; 4] = [
     include_str!("migrations/001_initial.sql"),
     include_str!("migrations/002_show_prefs.sql"),
@@ -238,13 +237,33 @@ impl Store {
         Ok(())
     }
 
+    pub fn episode(&self, id: EpisodeId) -> Result<Option<Episode>, StoreError> {
+        Ok(self
+            .conn
+            .query_row(
+                &format!("{EPISODE_COLUMNS} WHERE id = ?1"),
+                [id.0],
+                episode_from_row,
+            )
+            .optional()?)
+    }
+
     /// Episodes of a show, newest first.
     pub fn episodes(&self, show_id: ShowId) -> Result<Vec<Episode>, StoreError> {
+        self.episodes_where("show_id = ?1", [show_id.0])
+    }
+
+    /// Episodes of every show matching `condition`, newest first.
+    fn episodes_where(
+        &self,
+        condition: &str,
+        params: impl rusqlite::Params,
+    ) -> Result<Vec<Episode>, StoreError> {
         let mut stmt = self.conn.prepare(&format!(
-            "{EPISODE_COLUMNS} WHERE show_id = ?1 ORDER BY published_at DESC, id DESC"
+            "{EPISODE_COLUMNS} WHERE {condition} ORDER BY published_at DESC, id DESC"
         ))?;
         let episodes = stmt
-            .query_map([show_id.0], episode_from_row)?
+            .query_map(params, episode_from_row)?
             .collect::<Result<_, _>>()?;
         Ok(episodes)
     }
@@ -350,9 +369,6 @@ fn fts_query(query: &str) -> Option<String> {
     (!terms.is_empty()).then(|| terms.join(" "))
 }
 
-#[cfg(test)]
-mod tests;
-
 /// Replace an episode's chapters with `chapters`.
 fn write_chapters(
     tx: &rusqlite::Transaction<'_>,
@@ -375,3 +391,6 @@ fn write_chapters(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

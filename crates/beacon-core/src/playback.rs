@@ -99,11 +99,6 @@ pub fn should_save(saved: Duration, position: Duration) -> bool {
     position.abs_diff(saved) >= SAVE_EVERY
 }
 
-/// Whether playback has reached the end, given the player's last position.
-pub fn is_finished(position: Duration, duration: Option<Duration>) -> bool {
-    duration.is_some_and(|d| !d.is_zero() && position + NEAR_END >= d)
-}
-
 /// The sleep timer's choices.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SleepTimer {
@@ -153,6 +148,12 @@ pub fn current_chapter(chapters: &[Chapter], position: Duration) -> Option<usize
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    fn secs(s: u64) -> Duration {
+        Duration::from_secs(s)
+    }
+
     #[test]
     fn relative_seeks_stop_at_the_start_and_go_next_past_the_end() {
         let at = Duration::from_secs(20);
@@ -177,12 +178,6 @@ mod tests {
         assert_eq!(seek_to(-1, end), None);
         assert_eq!(seek_to(61_000_000, end), None);
         assert_eq!(seek_to(61_000_000, None), Some(Duration::from_secs(61)));
-    }
-
-    use super::*;
-
-    fn secs(s: u64) -> Duration {
-        Duration::from_secs(s)
     }
 
     fn state(position: u64, played: bool) -> EpisodeState {
@@ -242,14 +237,6 @@ mod tests {
         assert!(!should_save(secs(100), secs(104)));
         assert!(should_save(secs(100), secs(105)));
         assert!(should_save(secs(100), secs(40)));
-    }
-
-    #[test]
-    fn the_end_is_near_the_duration() {
-        assert!(is_finished(secs(2991), Some(secs(3000))));
-        assert!(!is_finished(secs(2989), Some(secs(3000))));
-        assert!(!is_finished(secs(2991), None));
-        assert!(!is_finished(secs(0), Some(secs(0))));
     }
 
     #[test]

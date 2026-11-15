@@ -12,10 +12,9 @@ use futures_util::StreamExt;
 use url::Url;
 
 use crate::error::{DownloadError, LibraryError, OpmlError, StoreError};
-use crate::model::{Chapter, EpisodeId, ParsedFeed, ShowId};
+use crate::model::{Chapter, EpisodeId, ParsedFeed, Show, ShowId};
 use crate::services::cleanup::CleanupPolicy;
-use crate::services::clock::Clock;
-use crate::services::clock::SystemClock;
+use crate::services::clock::{Clock, SystemClock};
 use crate::services::covers::CoverCache;
 use crate::services::downloads::{Downloader, Progress};
 use crate::services::feeds::FeedClient;
@@ -203,17 +202,9 @@ impl Library {
 
     /// Refresh every show, a few at a time, so a library of many feeds is
     /// not as slow as all of them added up. A feed that fails does not stop
-    /// the others.
-    pub async fn refresh_all(&self) -> RefreshSummary {
-        let shows = match self.lock().shows() {
-            Ok(shows) => shows,
-            Err(err) => {
-                return RefreshSummary {
-                    added: 0,
-                    failed: vec![(ShowId(0), err.into())],
-                };
-            }
-        };
+    /// the others; only a library that cannot be read fails the whole.
+    pub async fn refresh_all(&self) -> Result<RefreshSummary, StoreError> {
+        let shows = self.lock().shows()?;
         let mut results = futures_util::stream::iter(shows)
             .map(|show| async move { (show.id, self.refresh(show.id).await) })
             .buffer_unordered(REFRESH_AT_ONCE);
@@ -224,7 +215,7 @@ impl Library {
                 Err(err) => summary.failed.push((id, err)),
             }
         }
-        summary
+        Ok(summary)
     }
 
     /// The OPML file at `path`: its feeds, less those already subscribed
@@ -279,7 +270,7 @@ impl Library {
     }
 
     /// Every subscription, for choosing which to export.
-    pub fn shows(&self) -> Result<Vec<crate::model::Show>, StoreError> {
+    pub fn shows(&self) -> Result<Vec<Show>, StoreError> {
         self.lock().shows()
     }
 

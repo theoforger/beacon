@@ -2,8 +2,7 @@
 
 //! Search on a podcast page: the header's Search toggle and Ctrl+F open a
 //! search bar under the header that narrows the page's own episodes in
-//! place. Every search field searches only its own page (decided by the
-//! user 2026-11-11, replacing the mockup's This Show / Everywhere toggle).
+//! place. Every search field searches only its own page.
 
 use adw::prelude::*;
 use gettextrs::gettext;

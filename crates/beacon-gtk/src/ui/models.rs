@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! View models: what the library views show, built from the store. The views
-//! render these and send `RowAction`s back; they never read the store.
+//! View models: what the library views show. The window builds them from
+//! the store (`app/loaders`); the views render them and send `RowAction`s
+//! back, and never read the store.
 
-use std::collections::HashMap;
 use std::path::PathBuf;
 
-use beacon_core::StoreError;
-use beacon_core::browse::{self, RecencyGroup};
-use beacon_core::model::{Episode, EpisodeId, Season, Show, ShowId, ShowPrefs, SortOrder};
-use beacon_core::store::Store;
-use chrono::{DateTime, Duration, Local, Utc};
+use beacon_core::browse;
+use beacon_core::model::{Episode, EpisodeId, Season, Show, ShowId, ShowPrefs};
+
+use crate::navigation::Location;
 
 /// One episode as a row shows it.
 #[derive(Debug, Clone, PartialEq)]
@@ -75,124 +74,8 @@ pub struct ShowPageData {
     /// What Download All Episodes downloads: every episode with audio not
     /// yet downloaded, whatever the filter shows, newest first.
     pub to_download: Vec<EpisodeId>,
-    /// The search in This Show scope the episodes are narrowed to.
+    /// The page's search the episodes are narrowed to.
     pub query: Option<String>,
-}
-
-/// What turning episodes into items needs: their shows and the queue.
-pub(crate) struct Context {
-    shows: HashMap<ShowId, Show>,
-    queue: Vec<EpisodeId>,
-}
-
-impl Context {
-    pub(crate) fn load(store: &Store) -> Result<Self, StoreError> {
-        Ok(Self {
-            shows: store.shows()?.into_iter().map(|s| (s.id, s)).collect(),
-            queue: store.queue()?,
-        })
-    }
-
-    pub(crate) fn queue(&self) -> &[EpisodeId] {
-        &self.queue
-    }
-
-    pub(crate) fn show_title(&self, id: ShowId) -> Option<&str> {
-        self.shows.get(&id).map(|s| s.info.title.as_str())
-    }
-
-    pub(crate) fn item(&self, episode: Episode) -> EpisodeItem {
-        let show = self.shows.get(&episode.show_id);
-        EpisodeItem {
-            show_title: show.map(|s| s.info.title.clone()).unwrap_or_default(),
-            cover: show.and_then(|s| s.cover_path.clone()),
-            in_queue: self.queue.contains(&episode.id),
-            episode,
-        }
-    }
-}
-
-pub fn show_cards(store: &Store) -> Result<Vec<ShowCard>, StoreError> {
-    let counts = store.new_counts()?;
-    Ok(store
-        .shows()?
-        .into_iter()
-        .map(|show| ShowCard {
-            new_count: counts.get(&show.id).copied().unwrap_or(0),
-            id: show.id,
-            title: show.info.title,
-            author: show.info.author,
-            cover: show.cover_path,
-        })
-        .collect())
-}
-
-/// The New view: recent episodes of every show that pass `prefs`' filters,
-/// with their recency group. Newest first puts Today first; oldest first
-/// reverses the groups and the episodes in them.
-pub fn new_items(
-    store: &Store,
-    now: DateTime<Utc>,
-    prefs: ShowPrefs,
-) -> Result<Vec<(RecencyGroup, EpisodeItem)>, StoreError> {
-    let context = Context::load(store)?;
-    let today = now.with_timezone(&Local).date_naive();
-    // A day of slack so the oldest local day is complete.
-    let since = now - Duration::days(browse::NEW_VIEW_DAYS + 1);
-    let mut items: Vec<_> = store
-        .recent_episodes(since)?
-        .into_iter()
-        .filter(|e| prefs.accepts(e))
-        .filter_map(|episode| {
-            let published = episode.info.published?.with_timezone(&Local).date_naive();
-            let group = browse::recency_group(published, today)?;
-            Some((group, context.item(episode)))
-        })
-        .collect();
-    if prefs.order == SortOrder::OldestFirst {
-        items.reverse();
-    }
-    Ok(items)
-}
-
-/// The podcast page, its episodes narrowed to those matching `query` (a
-/// search in This Show scope) when there is one.
-pub fn show_page(
-    store: &Store,
-    id: ShowId,
-    query: Option<&str>,
-) -> Result<Option<ShowPageData>, StoreError> {
-    let context = Context::load(store)?;
-    let Some(show) = context.shows.get(&id).cloned() else {
-        return Ok(None);
-    };
-    let prefs = store.show_prefs(id)?;
-    let all = store.episodes(id)?;
-    let all_played = !all.is_empty() && all.iter().all(|e| e.state.played);
-    let to_download = all
-        .iter()
-        .filter(|e| e.info.enclosure.is_some() && e.state.download_path.is_none())
-        .map(|e| e.id)
-        .collect();
-    let matches: Option<std::collections::HashSet<EpisodeId>> = match query {
-        Some(query) => Some(store.search_show_episodes(id, query)?.into_iter().collect()),
-        None => None,
-    };
-    let episodes: Vec<Episode> = all
-        .into_iter()
-        .filter(|e| prefs.accepts(e))
-        .filter(|e| matches.as_ref().is_none_or(|m| m.contains(&e.id)))
-        .collect();
-    let (seasons, episodes) = arrange(episodes, prefs, |e| context.item(e));
-    Ok(Some(ShowPageData {
-        show,
-        prefs,
-        seasons,
-        episodes,
-        all_played,
-        to_download,
-        query: query.map(str::to_owned),
-    }))
 }
 
 /// A page's episodes in seasons when the feed tags them, or else sorted.
@@ -217,89 +100,47 @@ pub(crate) fn arrange(
     (None, episodes.into_iter().map(item).collect())
 }
 
-/// The Favorites section, newest first.
-pub fn favorite_items(store: &Store) -> Result<Vec<EpisodeItem>, StoreError> {
-    let context = Context::load(store)?;
-    Ok(store
-        .favorite_episodes()?
-        .into_iter()
-        .map(|e| context.item(e))
-        .collect())
+/// Everything the Queue view shows.
+#[derive(Debug, Clone, Default)]
+pub struct QueueData {
+    pub now_playing: Option<EpisodeItem>,
+    pub queued: Vec<EpisodeItem>,
+    /// The first of the source list's rest, at most `FROM_SOURCE_SHOWN`.
+    pub from_source: Vec<EpisodeItem>,
+    /// The source list's name, for "Next from …".
+    pub source_name: Option<String>,
+    /// What plays after the playing episode (Next Episode, auto-continue),
+    /// which the player preloads.
+    pub next: Option<EpisodeItem>,
 }
 
-/// The Downloaded section, newest first.
-pub fn downloaded_items(store: &Store) -> Result<Vec<EpisodeItem>, StoreError> {
-    let context = Context::load(store)?;
-    Ok(store
-        .downloaded_episodes()?
-        .into_iter()
-        .map(|e| context.item(e))
-        .collect())
+#[derive(Debug, Clone, PartialEq)]
+pub struct SearchResults {
+    /// What was searched for, as typed.
+    pub query: String,
+    /// The section searched.
+    pub section: Location,
+    pub shows: Vec<ShowCard>,
+    pub episodes: Vec<EpisodeItem>,
 }
 
-/// One episode with its show, for the details pane.
-pub fn episode_item(store: &Store, id: EpisodeId) -> Result<Option<EpisodeItem>, StoreError> {
-    let context = Context::load(store)?;
-    Ok(store.episode(id)?.map(|e| context.item(e)))
+impl Default for SearchResults {
+    fn default() -> Self {
+        Self::new("", Location::Shows)
+    }
 }
 
-#[cfg(test)]
-mod tests {
-    use beacon_core::model::{EpisodeFilter, EpisodeInfo, ShowInfo};
-    use beacon_core::store::Store;
-    use chrono::TimeZone;
-    use url::Url;
-
-    use super::*;
-
-    fn store_with_recent_episodes(now: DateTime<Utc>) -> Store {
-        let mut store = Store::open_in_memory().unwrap();
-        let url = Url::parse("https://example.com/feed.xml").unwrap();
-        let show = store.insert_show(&url, &ShowInfo::default(), now).unwrap();
-        let episodes: Vec<_> = [(1, "today"), (2, "two days ago"), (10, "ten days ago")]
-            .into_iter()
-            .map(|(days, title)| beacon_core::model::ParsedEpisode {
-                info: EpisodeInfo {
-                    guid: title.into(),
-                    title: title.into(),
-                    published: Some(now - Duration::days(days - 1)),
-                    ..Default::default()
-                },
-                chapters: Vec::new(),
-            })
-            .collect();
-        store.sync_episodes(show, &episodes, now).unwrap();
-        store
+impl SearchResults {
+    pub fn new(query: &str, section: Location) -> Self {
+        Self {
+            query: query.to_owned(),
+            section,
+            shows: Vec::new(),
+            episodes: Vec::new(),
+        }
     }
 
-    fn titles(items: &[(RecencyGroup, EpisodeItem)]) -> Vec<&str> {
-        items
-            .iter()
-            .map(|(_, i)| i.episode.info.title.as_str())
-            .collect()
-    }
-
-    #[test]
-    fn new_sorts_both_ways_and_filters() {
-        let now = Utc.with_ymd_and_hms(2026, 11, 2, 12, 0, 0).unwrap();
-        let store = store_with_recent_episodes(now);
-
-        let newest = new_items(&store, now, ShowPrefs::default()).unwrap();
-        assert_eq!(titles(&newest), ["today", "two days ago", "ten days ago"]);
-        assert_eq!(newest[0].0, RecencyGroup::Today);
-
-        let oldest = ShowPrefs {
-            order: SortOrder::OldestFirst,
-            ..Default::default()
-        };
-        let oldest = new_items(&store, now, oldest).unwrap();
-        assert_eq!(titles(&oldest), ["ten days ago", "two days ago", "today"]);
-        assert_eq!(oldest[0].0, RecencyGroup::LastWeek);
-
-        let played = ShowPrefs {
-            played: EpisodeFilter::Played,
-            ..Default::default()
-        };
-        assert!(new_items(&store, now, played).unwrap().is_empty());
+    pub fn is_empty(&self) -> bool {
+        self.shows.is_empty() && self.episodes.is_empty()
     }
 }

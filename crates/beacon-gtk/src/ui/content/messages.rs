@@ -8,12 +8,12 @@ use beacon_core::queue::Source;
 use url::Url;
 
 use crate::navigation::Location;
-use crate::ui::directory_row::DirectoryItem;
+use crate::ui::add_page::directory_row::DirectoryItem;
+use crate::ui::models::QueueData;
+use crate::ui::models::SearchResults;
 use crate::ui::models::{EpisodeItem, RowAction, ShowCard, ShowPageData};
-use crate::ui::page_filters;
-use crate::ui::queue_data::QueueData;
-use crate::ui::search_data::SearchResults;
-use crate::ui::selection_bar::Bulk;
+use crate::ui::widgets::page_filters;
+use crate::ui::widgets::selection_bar::Bulk;
 
 #[derive(Debug)]
 pub enum ContentInput {

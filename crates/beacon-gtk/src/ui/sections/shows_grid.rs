@@ -7,13 +7,13 @@
 use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gettextrs::gettext;
-use gtk::{self, gio, glib, pango};
+use gtk::{gio, glib, pango};
 
 use beacon_core::model::ShowId;
 
-use crate::ui::covers::{Cover, square};
 use crate::ui::messages::Output;
 use crate::ui::models::ShowCard;
+use crate::ui::widgets::covers::{Cover, square};
 
 /// The narrowest a cover gets, as in GNOME Podcasts. Covers grow to fill
 /// their column; the gaps between them stay the same.

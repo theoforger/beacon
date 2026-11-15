@@ -54,7 +54,7 @@ pub(super) fn widgets(
     // One box without spacing, so whichever of Refresh Feeds and Clear a
     // section shows sits at the very start: Refresh's holder stays even
     // where the button is hidden, and the header would space Clear after
-    // it (found by the user).
+    // it.
     let start = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     start.append(&refresh_holder);
     root_header.pack_start(&start);
@@ -63,7 +63,6 @@ pub(super) fn widgets(
     root_header.pack_end(new_filter);
     root_header.pack_end(&search_toggle);
 
-    // Results arrive with M7.
     let search_entry = gtk::SearchEntry::builder()
         .hexpand(true)
         .placeholder_text(gettext("Search"))

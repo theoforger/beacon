@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! A podcast page's header title, shown only once the hero's large title
-//! has scrolled out of view (decided by the user 2026-11-11). Beside Back,
+//! has scrolled out of view. Beside Back,
 //! Search, Filter, More Options and three window buttons, a 360px header
-//! cut the show's name to a few letters, just above the same name in large
+//! cuts the show's name to a few letters, just above the same name in large
 //! type. GNOME Podcasts always shows it, but its page has no title of its
 //! own under the header (`show_widget.ui`); Beacon's hero has, as the
 //! mockup asks. The page keeps its title for Back and navigation, and the
@@ -26,9 +26,8 @@ pub fn follow_scroll(
     // is painted, when the list has laid the hero out where it is: when
     // the scroll position changes the hero may still sit where it was, and
     // once scrolled away the list keeps its widget, with a stale place,
-    // for reuse. Measuring as the position changed kept the title in the
-    // header after a fast scroll back to the top (found by the user
-    // 2026-11-12).
+    // for reuse. Measuring as the position changes would keep the title in
+    // the header after a fast scroll back to the top.
     let bottom: Rc<Cell<Option<f64>>> = Rc::default();
     let check: Rc<dyn Fn()> = Rc::new({
         let (header, scrolled) = (header.downgrade(), scrolled.downgrade());

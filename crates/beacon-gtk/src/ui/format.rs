@@ -5,20 +5,21 @@
 use std::time::Duration;
 
 use beacon_core::browse::{RecencyGroup, WeekdayName};
-use beacon_core::model::{Episode, Season};
-use chrono::{DateTime, Local, Utc};
-use gettextrs::gettext;
+use beacon_core::model::{Episode, EpisodeInfo, Season};
+use chrono::{DateTime, Datelike, Local, Utc};
+use gettextrs::{gettext, ngettext};
 use gtk::glib;
 
 /// "S3 E2 • Oct 27 • 52 min", leaving out what is unknown. Without the
-/// show's name, which a row's cover shows where it matters (asked by the
-/// user 2026-11-08).
+/// show's name, which a row's cover shows where it matters.
 pub fn subtitle(episode: &Episode) -> String {
     let info = &episode.info;
-    let mut parts = Vec::new();
-    if let Some(numbers) = season_and_episode(info) {
-        parts.push(numbers);
-    }
+    with_date_and_length(season_and_episode(info), info)
+}
+
+/// `numbers`, the date and the length, leaving out what is unknown.
+fn with_date_and_length(numbers: Option<String>, info: &EpisodeInfo) -> String {
+    let mut parts: Vec<String> = numbers.into_iter().collect();
     if let Some(published) = info.published {
         parts.push(date(published));
     }
@@ -27,6 +28,19 @@ pub fn subtitle(episode: &Episode) -> String {
     }
     // Translators: separates the parts of an episode's subtitle; a bullet,
     // with a space either side.
+    parts.join(&gettext(" • "))
+}
+
+/// A list's count and total time, as its heading has them: "3 Episodes •
+/// 2 h 5 min", without the time when no length is known.
+pub fn episodes_and_length(count: usize, total: Duration) -> String {
+    // Translators: the count of episodes in a list's heading.
+    let mut parts = vec![
+        ngettext("{n} Episode", "{n} Episodes", count as u32).replace("{n}", &count.to_string()),
+    ];
+    if !total.is_zero() {
+        parts.push(length(total));
+    }
     parts.join(&gettext(" • "))
 }
 
@@ -72,17 +86,10 @@ pub fn long_subtitle(episode: &Episode) -> String {
         }
         (None, None) => None,
     };
-    let mut parts: Vec<String> = numbers.into_iter().collect();
-    if let Some(published) = episode.info.published {
-        parts.push(date(published));
-    }
-    if let Some(duration) = episode.info.duration {
-        parts.push(length(duration));
-    }
-    parts.join(&gettext(" • "))
+    with_date_and_length(numbers, &episode.info)
 }
 
-fn season_and_episode(info: &beacon_core::model::EpisodeInfo) -> Option<String> {
+fn season_and_episode(info: &EpisodeInfo) -> Option<String> {
     let number = info.number.map(number);
     match (&info.season, number) {
         (Some(season), Some(n)) => Some(
@@ -114,7 +121,7 @@ fn number(n: f32) -> String {
 /// "Oct 27", or "Oct 27, 2025" outside the current year.
 pub fn date(published: DateTime<Utc>) -> String {
     let local = published.with_timezone(&Local);
-    let this_year = local.format("%Y").to_string() == Local::now().format("%Y").to_string();
+    let this_year = local.year() == Local::now().year();
     let format = if this_year {
         // Translators: a date in the current year, in GLib's strftime
         // format, as in "Oct 27". Reorder freely.

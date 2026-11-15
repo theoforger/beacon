@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What the player bar asks for: play and pause, the skips and seeking,
-//! speed and volume, the sleep timer and its fade, Favourite, Next Episode,
-//! and opening the playing episode's details.
+//! speed and volume, the sleep timer and its fade, Next Episode, and opening
+//! the playing episode's details.
 
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use beacon_core::model::EpisodeId;
@@ -11,11 +12,11 @@ use beacon_core::playback::{self, SleepTimer};
 use gtk::{gio::prelude::*, glib};
 
 use super::library::Parts;
+use super::loaders;
 use super::{App, AppCommand, AppMsg};
 use crate::player::PlaybackState;
 use crate::ui::details_pane::{DetailsPaneInput, DetailsPaneOutput};
 use crate::ui::player_bar::{PlayerBarInput, PlayerBarOutput};
-use crate::ui::queue_data;
 
 /// How often the fade lowers the volume.
 const FADE_STEP: Duration = Duration::from_millis(100);
@@ -63,7 +64,7 @@ impl App {
             }
             PlayerBarOutput::Seek(to) => self.seek(to),
             PlayerBarOutput::Next => {
-                let current = self.now_playing.as_ref().map(|now| now.id).or(self.after);
+                let current = self.playing_id().or(self.after);
                 self.play_next(current);
             }
             PlayerBarOutput::Rate(rate) => {
@@ -102,10 +103,7 @@ impl App {
                 self.details_episode = Some((id, show));
                 self.focus_details();
                 self.widgets.details_split.set_show_sidebar(true);
-                self.reload(Parts {
-                    details: true,
-                    ..Parts::NONE
-                });
+                self.reload(Parts::DETAILS);
                 self.load_details(id);
             }
         }
@@ -133,8 +131,8 @@ impl App {
         };
         let source = self.source;
         self.sender.spawn_blocking(move || {
-            let next =
-                library.with_store(|store| queue_data::next_item(store, current, source, lists));
+            let next = library
+                .with_store(|store| loaders::queue::next_item(store, current, source, lists));
             AppCommand::PlayNext(next.ok().flatten().map(Box::new))
         });
     }
@@ -169,12 +167,12 @@ impl App {
         });
     }
 
-    /// The sleep timer has done its work, or the episode ended.
     /// Whether the sleep timer stops playback when this episode ends.
     pub(super) fn sleeps_at_end(&self) -> bool {
         self.sleep.timer == SleepTimer::EndOfEpisode
     }
 
+    /// The sleep timer has done its work, or the episode ended.
     pub(super) fn end_sleep_timer(&mut self) {
         if self.sleep.timer == SleepTimer::Off {
             return;
@@ -207,11 +205,7 @@ impl App {
     }
 
     /// The episode's own cover arrived: the bar and the details pane show it.
-    pub(super) fn episode_cover_arrived(
-        &self,
-        id: beacon_core::model::EpisodeId,
-        path: std::path::PathBuf,
-    ) {
+    pub(super) fn episode_cover_arrived(&self, id: EpisodeId, path: PathBuf) {
         self.bar.send(PlayerBarInput::Cover(id, path.clone()));
         self.media.set_cover(id, path.clone());
         self.details.send(DetailsPaneInput::EpisodeCover(id, path));

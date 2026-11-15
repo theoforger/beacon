@@ -74,12 +74,8 @@ impl Downloader {
         Self { dir, http }
     }
 
-    pub fn dir(&self) -> &Path {
-        &self.dir
-    }
-
     /// Where an unfinished download of `id` is kept.
-    pub fn partial_path(&self, id: EpisodeId) -> PathBuf {
+    fn partial_path(&self, id: EpisodeId) -> PathBuf {
         self.dir.join(format!("{}.part", id.0))
     }
 

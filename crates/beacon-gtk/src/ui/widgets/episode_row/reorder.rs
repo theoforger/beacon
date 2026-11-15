@@ -7,7 +7,7 @@
 //! handle and the menu items; the queue's card does the dragging.
 
 use gtk::subclass::prelude::*;
-use gtk::{self, gdk, prelude::*};
+use gtk::{gdk, prelude::*};
 
 use super::EpisodeRow;
 

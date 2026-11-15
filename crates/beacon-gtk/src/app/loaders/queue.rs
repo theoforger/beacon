@@ -11,28 +11,17 @@ use beacon_core::queue::{self, Source, UpNext};
 use beacon_core::store::Store;
 use chrono::{DateTime, Utc};
 
-use crate::ui::models::{self, Context, EpisodeItem};
+use super::Context;
+use crate::navigation::Location;
+use crate::ui::labels;
+use crate::ui::models::{EpisodeItem, QueueData};
 
 /// "Next from" shows this many of the source list, as the mockup does.
-pub const FROM_SOURCE_SHOWN: usize = 10;
-
-/// Everything the Queue view shows.
-#[derive(Debug, Clone, Default)]
-pub struct QueueData {
-    pub now_playing: Option<EpisodeItem>,
-    pub queued: Vec<EpisodeItem>,
-    /// The first of the source list's rest, at most `FROM_SOURCE_SHOWN`.
-    pub from_source: Vec<EpisodeItem>,
-    /// The source list's name, for "Next from …".
-    pub source_name: Option<String>,
-    /// What plays after the playing episode (Next Episode, auto-continue),
-    /// which the player preloads.
-    pub next: Option<EpisodeItem>,
-}
+pub(in crate::app) const FROM_SOURCE_SHOWN: usize = 10;
 
 /// Where a list's order comes from when it is read again.
 #[derive(Debug, Clone, Copy)]
-pub struct Lists {
+pub(in crate::app) struct Lists {
     pub now: DateTime<Utc>,
     pub new_prefs: ShowPrefs,
 }
@@ -40,11 +29,11 @@ pub struct Lists {
 /// The ids of `source`'s list, in the order its view shows them.
 fn source_ids(store: &Store, source: Source, lists: Lists) -> Result<Vec<EpisodeId>, StoreError> {
     Ok(match source {
-        Source::New => models::new_items(store, lists.now, lists.new_prefs)?
+        Source::New => super::new_items(store, lists.now, lists.new_prefs)?
             .into_iter()
             .map(|(_, item)| item.episode.id)
             .collect(),
-        Source::Show(id) => match models::show_page(store, id, None)? {
+        Source::Show(id) => match super::show_page(store, id, None)? {
             Some(page) => match page.seasons {
                 Some(seasons) => seasons
                     .into_iter()
@@ -76,7 +65,7 @@ fn up_next(
 
 /// The episode after `current`: the queue's first, else the next in its
 /// source list.
-pub fn next_item(
+pub(in crate::app) fn next_item(
     store: &Store,
     current: Option<EpisodeId>,
     source: Option<Source>,
@@ -85,14 +74,14 @@ pub fn next_item(
     let context = Context::load(store)?;
     let next = up_next(store, &context, current, source, lists)?;
     match next.first() {
-        Some(id) => Ok(store.episode(id)?.map(|e| context.item(e))),
+        Some(id) => context.stored_item(store, id),
         None => Ok(None),
     }
 }
 
 /// The Queue view's groups: `playing` as Now Playing, and what follows
 /// `after`, the playing episode or else the last played.
-pub fn queue_data(
+pub(in crate::app) fn queue_data(
     store: &Store,
     playing: Option<EpisodeId>,
     after: Option<EpisodeId>,
@@ -104,19 +93,17 @@ pub fn queue_data(
     let items = |ids: &[EpisodeId]| -> Result<Vec<EpisodeItem>, StoreError> {
         let mut items = Vec::new();
         for id in ids {
-            if let Some(episode) = store.episode(*id)? {
-                items.push(context.item(episode));
-            }
+            items.extend(context.stored_item(store, *id)?);
         }
         Ok(items)
     };
     let now_playing = match playing {
-        Some(id) => store.episode(id)?.map(|e| context.item(e)),
+        Some(id) => context.stored_item(store, id)?,
         None => None,
     };
     let shown = &next.from_source[..next.from_source.len().min(FROM_SOURCE_SHOWN)];
     let following = match next.first() {
-        Some(id) => store.episode(id)?.map(|e| context.item(e)),
+        Some(id) => context.stored_item(store, id)?,
         None => None,
     };
     Ok(QueueData {
@@ -129,8 +116,6 @@ pub fn queue_data(
 }
 
 fn source_name(context: &Context, source: Source) -> String {
-    use crate::navigation::Location;
-    use crate::ui::labels;
     match source {
         Source::New => labels::title(Location::New),
         Source::Favorites => labels::title(Location::Favorites),

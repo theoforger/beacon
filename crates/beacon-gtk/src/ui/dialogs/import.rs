@@ -3,7 +3,7 @@
 //! Import Subscriptions (`docs/specs/opml.md`): a dialog that first asks
 //! for an OPML file, dropped on it or chosen, then lists the podcasts the
 //! file adds, each filling in its cover and title as its feed loads, to
-//! choose which to import (decided by the user 2026-11-13). The HIG's
+//! choose which to import. The HIG's
 //! Dialogs page: action dialogs have "two primary buttons", the cancel
 //! button "first", and "the affirmative dialog button should be
 //! insensitive until the required options have been selected". The dialog
@@ -14,8 +14,8 @@ use adw::subclass::prelude::*;
 use gettextrs::{gettext, ngettext};
 use gtk::{gdk, gio, glib};
 
-use crate::ui::feed_picker::{FeedPicker, FeedPickerInput, FeedPickerOutput, PickItem};
 use crate::ui::messages::Output;
+use crate::ui::widgets::feed_picker::{FeedPicker, FeedPickerInput, FeedPickerOutput, PickItem};
 
 #[derive(Debug)]
 pub enum ImportInput {

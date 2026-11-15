@@ -2,7 +2,7 @@
 
 //! Export Subscriptions (`docs/specs/opml.md`): a dialog listing every
 //! subscription with its cover, title and feed address, all checked, to
-//! choose which go in the file (decided by the user 2026-11-13). Export…
+//! choose which go in the file. Export…
 //! then asks where to save it. As the import dialog, Cancel comes first and
 //! Export is insensitive while nothing is chosen (the HIG's Dialogs page).
 
@@ -11,9 +11,9 @@ use adw::subclass::prelude::*;
 use gettextrs::gettext;
 use gtk::glib;
 
-use crate::ui::dialogs::import::selected_message;
-use crate::ui::feed_picker::{FeedPicker, FeedPickerInput, FeedPickerOutput, PickItem};
+use super::import::selected_message;
 use crate::ui::messages::Output;
+use crate::ui::widgets::feed_picker::{FeedPicker, FeedPickerInput, FeedPickerOutput, PickItem};
 
 #[derive(Debug)]
 pub enum ExportInput {

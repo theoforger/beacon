@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! M5 scenarios: download an episode, resume one that stopped part way,
+//! Download an episode, resume one that stopped part way,
 //! cancel, and delete old downloads while keeping queued ones. Audio comes
 //! from a local HTTP server.
 

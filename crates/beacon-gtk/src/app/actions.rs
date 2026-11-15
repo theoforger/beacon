@@ -4,24 +4,25 @@
 //! subscribing and unsubscribing, and refreshing, each done as a background
 //! job on the store (`library.rs`).
 
+use std::time::Duration;
+
 use adw::prelude::*;
-use beacon_core::LibraryError;
 use beacon_core::model::{EpisodeChange, EpisodeId, ShowId};
 use beacon_core::queue::Source;
 use beacon_core::services::library::RefreshSummary;
+use beacon_core::{LibraryError, StoreError};
 use gettextrs::{gettext, ngettext};
 use url::Url;
 
+use super::library::{NEW_KEYS, Parts};
 use super::{App, AppCommand, AppMsg, toast};
 use crate::ui::content::{ContentInput, ContentOutput, SearchScope};
 use crate::ui::details_pane::DetailsPaneInput;
+use crate::ui::dialogs::confirm;
 use crate::ui::errors;
 use crate::ui::models::{EpisodeItem, RowAction};
-use crate::ui::page_filters;
-use crate::ui::selection_bar::Bulk;
-
-/// Where New's filter menu choices are remembered, by menu group.
-use super::library::{NEW_KEYS, Parts};
+use crate::ui::widgets::page_filters;
+use crate::ui::widgets::selection_bar::Bulk;
 
 impl App {
     pub(super) fn handle_content(&mut self, output: ContentOutput, root: &adw::ApplicationWindow) {
@@ -55,8 +56,7 @@ impl App {
                 });
             }
             ContentOutput::MarkAll(id, played) => {
-                let now = self.library.as_ref().map(|l| l.now());
-                if let Some(now) = now {
+                if let Some(now) = self.now() {
                     self.job(Parts::EPISODE, false, move |store| {
                         if played {
                             store.mark_all_played(id, now).map(|_| ())
@@ -93,7 +93,7 @@ impl App {
 
     /// Selection mode's actions: one change to every selected episode.
     fn change_episodes(&mut self, ids: Vec<EpisodeId>, change: EpisodeChange) {
-        let Some(now) = self.library.as_ref().map(|l| l.now()) else {
+        let Some(now) = self.now() else {
             return;
         };
         self.job(Parts::EPISODE, false, move |store| {
@@ -109,7 +109,7 @@ impl App {
         action: RowAction,
         source: Option<Source>,
     ) {
-        let Some(now) = self.library.as_ref().map(|l| l.now()) else {
+        let Some(now) = self.now() else {
             return;
         };
         let id = item.episode.id;
@@ -156,8 +156,6 @@ impl App {
                     store.set_played(id, !state.played, now)
                 });
             }
-            // The playing episode goes back to its start, which is then
-            // saved as it plays; any other has its saved position cleared.
             RowAction::MoveUp | RowAction::MoveDown => {
                 let up = action == RowAction::MoveUp;
                 self.job(Parts::EPISODE, false, move |store| {
@@ -170,12 +168,14 @@ impl App {
                     store.drop_queued(dragged, id)
                 });
             }
+            // The playing episode goes back to its start, which is then
+            // saved as it plays; any other has its saved position cleared.
             RowAction::ResetProgress => {
-                if self.now_playing.as_ref().is_some_and(|now| now.id == id) {
-                    self.seek(std::time::Duration::ZERO);
+                if self.playing_id() == Some(id) {
+                    self.seek(Duration::ZERO);
                 }
                 self.job(Parts::EPISODE, false, move |store| {
-                    store.set_position(id, std::time::Duration::ZERO)
+                    store.set_position(id, Duration::ZERO)
                 });
             }
         }
@@ -184,10 +184,11 @@ impl App {
     /// An episode about to start from a list: what follows it comes from
     /// that list. Pausing or resuming the playing one changes nothing.
     pub(super) fn take_source(&mut self, id: EpisodeId, source: Option<Source>) {
-        let playing = self.now_playing.as_ref().map(|now| now.id);
-        if let Some(source) = source.filter(|_| playing != Some(id)) {
+        if let Some(source) = source.filter(|_| self.playing_id() != Some(id)) {
             self.source = Some(source);
-            let _ = self.settings.set_string("play-source", &source.key());
+            if let Err(err) = self.settings.set_string("play-source", &source.key()) {
+                tracing::warn!("could not remember the list playing: {err}");
+            }
         }
     }
 
@@ -204,23 +205,17 @@ impl App {
     }
 
     fn confirm_unsubscribe(&self, id: ShowId, root: &adw::ApplicationWindow) {
-        let dialog = adw::AlertDialog::new(
-            Some(&gettext("Unsubscribe From {show}?").replace("{show}", &self.show_title(id))),
-            Some(&gettext(
-                "Its episodes, your progress in them and your favorites from it are removed from your library",
-            )),
-        );
-        dialog.add_response("cancel", &gettext("_Cancel"));
-        dialog.add_response("unsubscribe", &gettext("_Unsubscribe"));
-        dialog.set_response_appearance("unsubscribe", adw::ResponseAppearance::Destructive);
-        // No default: the HIG keeps Return off destructive buttons, and
-        // Escape cancels.
-        dialog.set_close_response("cancel");
         let input = self.sender.clone();
-        dialog.connect_response(Some("unsubscribe"), move |_, _| {
-            input.input(AppMsg::ConfirmUnsubscribe(id));
-        });
-        dialog.present(Some(root));
+        confirm::dialog(
+            &gettext("Unsubscribe From {show}?").replace("{show}", &self.show_title(id)),
+            &gettext(
+                "Its episodes, your progress in them and your favorites from it are removed from your library",
+            ),
+            &gettext("_Unsubscribe"),
+            adw::ResponseAppearance::Destructive,
+            move || input.input(AppMsg::ConfirmUnsubscribe(id)),
+        )
+        .present(Some(root));
     }
 
     /// A show's title as last loaded, without touching the store.
@@ -280,14 +275,26 @@ impl App {
             .spawn(async move { AppCommand::Refreshed(library.refresh_all().await, at_startup) });
     }
 
-    pub(super) fn refreshed(&mut self, summary: &RefreshSummary, at_startup: bool) {
+    pub(super) fn refreshed(
+        &mut self,
+        result: Result<RefreshSummary, StoreError>,
+        at_startup: bool,
+    ) {
         self.refresh.set_enabled(true);
         self.content.send(ContentInput::Refreshing(false));
+        let summary = match result {
+            Ok(summary) => summary,
+            Err(err) => {
+                tracing::error!("could not read the library to refresh it: {err}");
+                toast(&self.widgets.toasts, &errors::store(&err));
+                return;
+            }
+        };
         self.reload(Parts::ALL);
         for (show, err) in &summary.failed {
             tracing::warn!("could not refresh show {show:?}: {err}");
         }
-        if let Some(message) = refresh_message(summary, at_startup) {
+        if let Some(message) = refresh_message(&summary, at_startup) {
             toast(&self.widgets.toasts, &message);
         }
         self.request_sync(false);
@@ -355,10 +362,7 @@ mod tests {
         );
         let failed = RefreshSummary {
             added: 0,
-            failed: vec![(
-                beacon_core::model::ShowId(1),
-                LibraryError::ShowNotFound(beacon_core::model::ShowId(1)),
-            )],
+            failed: vec![(ShowId(1), LibraryError::ShowNotFound(ShowId(1)))],
         };
         assert_eq!(
             refresh_message(&failed, true).unwrap(),

@@ -6,7 +6,7 @@
 use adw::prelude::*;
 use beacon_core::model::ShowId;
 use beacon_core::services::library::{FeedPreview, ToImport};
-use beacon_core::services::opml::ImportPlan;
+use beacon_core::services::opml::{ImportPlan, OpmlFeed};
 use beacon_core::{LibraryError, OpmlError};
 use gettextrs::{gettext, ngettext};
 use gtk::{gio, glib};
@@ -18,7 +18,16 @@ use crate::navigation::Location;
 use crate::ui::content::ContentInput;
 use crate::ui::dialogs::import::{self, ImportDialog, ImportInput, ImportOutput};
 use crate::ui::errors;
-use crate::ui::feed_picker::PickItem;
+use crate::ui::widgets::feed_picker::PickItem;
+
+/// A feed's row before its preview loads: its name in the file.
+pub(super) fn pick_item(feed: &OpmlFeed) -> PickItem {
+    PickItem {
+        title: feed.name().to_owned(),
+        url: feed.url.to_string(),
+        ..PickItem::default()
+    }
+}
 
 impl App {
     pub(super) fn open_import(&mut self, root: &adw::ApplicationWindow) {
@@ -92,15 +101,7 @@ impl App {
     /// The file's been read: say what is wrong with it, or list its new
     /// podcasts and load their previews.
     pub(super) fn file_read(&mut self, generation: u64, result: Result<ImportPlan, OpmlError>) {
-        let Some(dialog) = self.import_dialog() else {
-            return;
-        };
-        let Some(choosing) = self
-            .opml
-            .choosing
-            .as_mut()
-            .filter(|c| c.generation == generation)
-        else {
+        let Some((dialog, choosing)) = self.opml.choosing(generation) else {
             return;
         };
         let plan = match result {
@@ -120,15 +121,7 @@ impl App {
                 return;
             }
         };
-        let items = plan
-            .feeds
-            .iter()
-            .map(|feed| PickItem {
-                title: feed.name().to_owned(),
-                url: feed.url.to_string(),
-                ..PickItem::default()
-            })
-            .collect();
+        let items = plan.feeds.iter().map(pick_item).collect();
         let note = (plan.subscribed > 0).then(|| {
             ngettext(
                 "{n} podcast in the file is already in your library",
@@ -167,26 +160,14 @@ impl App {
         i: usize,
         result: Result<FeedPreview, LibraryError>,
     ) {
-        let Some(dialog) = self.import_dialog() else {
-            return;
-        };
-        let Some(choosing) = self
-            .opml
-            .choosing
-            .as_mut()
-            .filter(|c| c.generation == generation)
-        else {
+        let Some((dialog, choosing)) = self.opml.choosing(generation) else {
             return;
         };
         let Some(feed) = choosing.feeds.get(i) else {
             return;
         };
         choosing.loaded += 1;
-        let mut item = PickItem {
-            title: feed.name().to_owned(),
-            url: feed.url.to_string(),
-            ..PickItem::default()
-        };
+        let mut item = pick_item(feed);
         match result {
             Ok(preview) => {
                 item.title = preview.feed.show.title.clone();

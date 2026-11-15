@@ -5,14 +5,13 @@
 //! section, and the search results.
 
 use adw::prelude::*;
-use adw::subclass::prelude::*;
 
 use super::sections::bring_forward;
 use super::{Content, ContentInput, ContentOutput};
 use crate::ui::add_page::{ADD_TAG, AddPage, AddPageInput, AddPageOutput};
 use crate::ui::messages::Output;
-use crate::ui::preview_data;
-use crate::ui::search_view::SearchViewInput;
+use crate::ui::sections::search_view::SearchViewInput;
+use crate::ui::show_page::preview_data;
 use crate::ui::show_page::{PREVIEW_TAG, ShowPageInput};
 
 /// The Add page, reporting to `output`.
@@ -34,8 +33,7 @@ pub(super) fn add_page(output: &Output<ContentOutput>) -> AddPage {
 
 impl Content {
     pub(super) fn update_directory(&self, message: ContentInput) {
-        let imp = self.imp();
-        let parts = imp.parts.get().expect("built when constructed");
+        let parts = self.parts();
         let widgets = self.widgets();
         let navigation = &widgets.navigation;
         match message {
@@ -94,8 +92,8 @@ impl Content {
 
     /// The root page's search results and the Add page, for tests.
     #[cfg(test)]
-    pub fn search_pages(&self) -> (crate::ui::search_view::SearchView, AddPage) {
-        let parts = self.imp().parts.get().expect("built when constructed");
+    pub fn search_pages(&self) -> (crate::ui::sections::search_view::SearchView, AddPage) {
+        let parts = self.parts();
         (parts.search.clone(), parts.add_page.clone())
     }
 }

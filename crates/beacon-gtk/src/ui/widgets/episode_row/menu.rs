@@ -15,7 +15,7 @@ pub(super) fn menu_for(item: &EpisodeItem, selectable: bool, movable: bool) -> g
     let details = gio::Menu::new();
     details.append(Some(&gettext("Show _Details")), Some("row.details"));
     // Starts selection mode with this episode selected, in place of the
-    // HIG's check box on hover (asked by the user, 2026-11-04).
+    // HIG's check box on hover.
     if selectable {
         details.append(Some(&gettext("_Select")), Some("row.select"));
     }

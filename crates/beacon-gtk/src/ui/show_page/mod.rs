@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! A podcast page, pushed over the current section: the hero, then the
-//! episodes, all in one list view (`ui/episode_list.rs`) so that long feeds
+//! episodes, all in one list view (`ui/widgets/episode_list.rs`) so that long feeds
 //! scroll smoothly. When the feed has season tags, each season has its own
 //! card under a `GtkExpander` heading, so it can be folded; the page
 //! remembers which seasons are folded.
 //!
 //! The same page previews a show from Apple's directory before subscribing
-//! (decided by the user 2026-11-12, replacing a page of its own): the feed
+//! (rather than on a page of its own): the feed
 //! as it would look subscribed, with Subscribe where Unsubscribe goes, and
 //! nothing that acts on the library, as its episodes are not in it.
 
@@ -20,19 +20,23 @@ use beacon_core::model::{EpisodeId, ShowId, ShowPrefs};
 use gtk::{gdk, gio, glib};
 use url::Url;
 
-use crate::ui::episode_list::{Entry, EpisodeList, Folding};
+use self::hero::ShowHero;
+use self::search::ShowSearch;
 use crate::ui::format;
 use crate::ui::messages::{Inbox, Output};
 use crate::ui::models::{EpisodeItem, RowAction, ShowPageData};
-use crate::ui::page_filters;
-use crate::ui::selection_bar::Bulk;
-use crate::ui::show_hero::ShowHero;
-use crate::ui::show_search::ShowSearch;
+use crate::ui::widgets::episode_list::{Entry, EpisodeList, Folding};
 use crate::ui::widgets::episode_row::RowSetup;
+use crate::ui::widgets::page_filters;
+use crate::ui::widgets::selection_bar::Bulk;
 
 mod build;
+pub mod hero;
 mod menu;
 mod preview;
+pub mod preview_data;
+pub mod search;
+pub mod title;
 
 pub use preview::PreviewStatus;
 
@@ -262,7 +266,7 @@ impl ShowPage {
             parts.list.set(Vec::new());
         }
         self.set_title(&data.show.info.title);
-        crate::ui::show_title::check_later(&parts.title_check);
+        crate::ui::show_page::title::check_later(&parts.title_check);
         parts.hero.update(&data);
         match parts.kind {
             PageKind::Library => {

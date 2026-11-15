@@ -7,7 +7,7 @@
 
 use beacon_core::model::Chapter;
 use gettextrs::gettext;
-use gtk::{self, pango, prelude::*};
+use gtk::{pango, prelude::*};
 
 use crate::ui::format;
 

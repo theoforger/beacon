@@ -15,6 +15,7 @@ use beacon_core::services::library::Library;
 use gtk::{gio, glib, prelude::*};
 
 use super::library::Parts;
+use super::loaders;
 use super::sender::AppSender;
 use super::{App, AppCommand, AppMsg, toast};
 use crate::player::mpris::Track;
@@ -45,9 +46,8 @@ pub struct NowPlaying {
     /// buffering shows as paused, and its errors wait until it is played.
     pub held: bool,
     /// The episode last played, put back in the bar at launch, paused
-    /// where it was left (asked by the user 2026-11-09); the player opens
-    /// it only when it is played, so a launch costs no data and an
-    /// offline one shows no error.
+    /// where it was left; the player opens it only when it is played, so
+    /// a launch costs no data and an offline one shows no error.
     pub unopened: Option<Box<EpisodeItem>>,
 }
 
@@ -155,9 +155,9 @@ fn restored_position(episode: &Episode) -> Option<Duration> {
 
 impl App {
     /// Open the episode that plays next in the background, once the playing
-    /// one has finished buffering, so it starts at once (asked by the user
-    /// 2026-11-08). Not on a metered connection, where it would spend data
-    /// on an episode that may never be played.
+    /// one has finished buffering, so it starts at once. Not on a metered
+    /// connection, where it would spend data on an episode that may never
+    /// be played.
     pub(super) fn preload_next(&self) {
         let Some(player) = &self.player else {
             return;
@@ -173,7 +173,7 @@ impl App {
         player.preload(uri.as_deref());
     }
 
-    fn playing_id(&self) -> Option<EpisodeId> {
+    pub(super) fn playing_id(&self) -> Option<EpisodeId> {
         self.now_playing.as_ref().map(|now| now.id)
     }
 
@@ -238,7 +238,9 @@ impl App {
         self.save_position(Parts::PROGRESS);
         self.show_in_player(item, start, PlaybackState::Buffering, None);
         self.after = Some(episode.id);
-        let _ = self.settings.set_int64("last-episode", episode.id.0);
+        if let Err(err) = self.settings.set_int64("last-episode", episode.id.0) {
+            tracing::warn!("could not remember the last episode: {err}");
+        }
         // Playing takes an episode off the queue: the queue is what comes
         // next, as in a music app. It also clears the blue dot, as viewing
         // its details does (the mockup's `playEp`).
@@ -306,7 +308,7 @@ impl App {
         };
         self.sender.spawn_blocking(move || {
             let item = library
-                .with_store(|store| crate::ui::models::episode_item(store, id))
+                .with_store(|store| loaders::episode_item(store, id))
                 .unwrap_or_else(|err| {
                     tracing::warn!("could not read the last episode played: {err}");
                     None
@@ -333,8 +335,8 @@ impl App {
     }
 
     /// Start buffering the restored episode, paused where it was left, so
-    /// Play starts it at once (asked by the user 2026-11-09): straight
-    /// away if it is downloaded, else once the connection is not metered.
+    /// Play starts it at once: straight away if it is downloaded, else
+    /// once the connection is not metered.
     pub(super) fn buffer_restored(&mut self) {
         let (Some(player), Some(now)) = (&self.player, &mut self.now_playing) else {
             return;
@@ -475,7 +477,7 @@ impl App {
                 // rest of the list, carries on (as the mockup's `advance`).
                 let carry_on = !self.sleeps_at_end();
                 self.end_sleep_timer();
-                let Some(when) = self.library.as_ref().map(|l| l.now()) else {
+                let Some(when) = self.now() else {
                     return;
                 };
                 self.job(Parts::EPISODE, false, move |store| {
@@ -531,6 +533,8 @@ impl App {
 
 #[cfg(test)]
 mod tests {
+    use beacon_core::model::Enclosure;
+
     use super::*;
     use crate::ui::episode_actions::item;
 
@@ -539,7 +543,7 @@ mod tests {
         let mut episode = item().episode;
         episode.info.duration = Some(Duration::from_secs(3000));
         episode.state.position = Duration::from_secs(754);
-        episode.info.enclosure = Some(beacon_core::model::Enclosure {
+        episode.info.enclosure = Some(Enclosure {
             url: "https://example.com/1.mp3".parse().unwrap(),
             mime_type: None,
             length: None,
@@ -569,7 +573,7 @@ mod tests {
         // Buffering at launch shows as paused.
         assert_eq!(now.report(PlaybackState::Buffering), PlaybackState::Paused);
         // Played while still buffering: the player says nothing new, so
-        // ending the hold shows what it is doing (found by the user).
+        // ending the hold shows what it is doing.
         assert_eq!(now.release(), Some(PlaybackState::Buffering));
         assert_eq!(now.state, PlaybackState::Buffering);
         assert_eq!(now.release(), None, "released once");

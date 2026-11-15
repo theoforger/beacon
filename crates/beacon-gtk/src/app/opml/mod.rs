@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Import and Export Subscriptions (`docs/specs/opml.md`). Each opens a
-//! dialog listing the podcasts it would take, to choose from (decided by
-//! the user 2026-11-13). Import first asks for the file, dropped on the
+//! dialog listing the podcasts it would take, to choose from. Import first
+//! asks for the file, dropped on the
 //! dialog or chosen through `GtkFileDialog` (the portal, in Flatpak), then
 //! loads each new feed's preview, four at a time, so its row shows the
 //! feed's own title and cover; importing subscribes from those previews
@@ -23,7 +23,7 @@ use super::{App, AppCommand, AppMsg, toast};
 use crate::ui::dialogs::export::{ExportDialog, ExportInput, ExportOutput};
 use crate::ui::dialogs::import::{ImportDialog, ImportInput, ImportOutput};
 use crate::ui::errors;
-use crate::ui::feed_picker::PickItem;
+use crate::ui::widgets::feed_picker::PickItem;
 
 /// The dialogs open and the import under way.
 #[derive(Default)]
@@ -34,6 +34,18 @@ pub(super) struct Opml {
     running: Option<(usize, usize, usize)>,
     /// Tells a file's previews from those of a file read before it.
     generation: u64,
+}
+
+impl Opml {
+    /// The Import dialog and what it lists, while it shows the file read
+    /// as `generation`.
+    fn choosing(&mut self, generation: u64) -> Option<(ImportDialog, &mut Choosing)> {
+        let choosing = self
+            .choosing
+            .as_mut()
+            .filter(|c| c.generation == generation)?;
+        Some((choosing.dialog.upgrade()?, choosing))
+    }
 }
 
 /// The Import dialog, and what it lists.
@@ -159,13 +171,9 @@ impl App {
                 self.feed_previewed(generation, i, *result)
             }
             OpmlCommand::PreviewsDone(generation) => {
-                if let Some(choosing) = self.opml.choosing.as_mut()
-                    && choosing.generation == generation
-                {
+                if let Some((dialog, choosing)) = self.opml.choosing(generation) {
                     choosing.loading = None;
-                    if let Some(dialog) = choosing.dialog.upgrade() {
-                        dialog.send(ImportInput::Loading(None));
-                    }
+                    dialog.send(ImportInput::Loading(None));
                 }
             }
             OpmlCommand::Subscribed(result) => self.feed_imported(result),
@@ -195,19 +203,22 @@ impl App {
         dialog.connect_output(move |output| {
             sender.input(AppMsg::Opml(OpmlMsg::ExportDialog(output)));
         });
-        let items = shows
-            .iter()
-            .map(|show| PickItem {
-                title: show.info.title.clone(),
-                url: show.feed_url.to_string(),
-                cover: show.cover_path.clone(),
-                problem: None,
+        let (ids, items) = shows
+            .into_iter()
+            .map(|show| {
+                let item = PickItem {
+                    title: show.info.title,
+                    url: show.feed_url.into(),
+                    cover: show.cover_path,
+                    problem: None,
+                };
+                (show.id, item)
             })
-            .collect();
+            .unzip();
         dialog.send(ExportInput::Shows(items));
         self.opml.exporting = Some(Exporting {
             dialog: dialog.downgrade(),
-            shows: shows.iter().map(|s| s.id).collect(),
+            shows: ids,
         });
         dialog.present(Some(&self.widgets.toasts));
     }

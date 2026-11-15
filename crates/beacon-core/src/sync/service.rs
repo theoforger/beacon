@@ -11,7 +11,7 @@ use std::sync::Arc;
 use url::Url;
 
 use super::{ActionKind, EpisodeAction, SyncBackend};
-use crate::error::{LibraryError, SyncError};
+use crate::error::{FeedError, LibraryError, SyncError};
 use crate::model::ShowId;
 use crate::services::library::Library;
 use crate::store::Applied;
@@ -203,6 +203,6 @@ impl SyncService {
     }
 }
 
-fn bad_url(feed: &str) -> crate::error::FeedError {
-    crate::error::FeedError::Parse(format!("not a feed address: {feed}"))
+fn bad_url(feed: &str) -> FeedError {
+    FeedError::Parse(format!("not a feed address: {feed}"))
 }

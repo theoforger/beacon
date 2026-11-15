@@ -6,11 +6,11 @@
 //! whole player, headed by a large cover and the episode's title and show.
 
 use gettextrs::gettext;
-use gtk::{self, pango, prelude::*};
+use gtk::{pango, prelude::*};
 
 use super::{PlayerBarOutput, Sender};
-use crate::ui::covers::Cover;
-use crate::ui::play_button;
+use crate::ui::widgets::covers::Cover;
+use crate::ui::widgets::play_button;
 
 /// GNOME Podcasts' small player cover.
 const MINI_COVER: i32 = 42;

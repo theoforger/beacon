@@ -7,11 +7,11 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gtk::{self, gdk, gio, glib};
+use gtk::{gdk, gio, glib};
 
 use super::{App, NARROW_BREAKPOINT_SP};
-use crate::ui::selection_bar;
 use crate::ui::widgets::episode_row;
+use crate::ui::widgets::selection_bar;
 
 /// The details pane's maximum width in the narrow layout: more than any
 /// window, so the fraction of 1.0 decides. `f64::MAX` overflows when GTK
@@ -97,12 +97,11 @@ impl App {
     /// narrow ones a slim bar that opens a bottom sheet with the whole
     /// player. The bottom sheet is always there, with the main view inside
     /// it, and the narrow breakpoint moves only the player bar: moving the
-    /// main view (as an `AdwMultiLayoutView` did) restyled every widget in
-    /// it, a second's freeze with long episode lists open.
+    /// main view (as an `AdwMultiLayoutView` would) restyles every widget
+    /// in it, a second's freeze with long episode lists open.
     ///
     /// Toasts show over the main view only, above the player rather than
-    /// over it (asked by the user 2026-11-10; GNOME Podcasts lays them over
-    /// the player too).
+    /// over it (GNOME Podcasts lays them over the player too).
     pub(super) fn build_frame(&self, root: &adw::ApplicationWindow) {
         self.widgets
             .toasts
@@ -149,10 +148,9 @@ impl App {
         breakpoint.add_setter(&self.sheet, "can-open", Some(&true.to_value()));
         breakpoint.add_setter(&self.sheet, "reveal-bottom-bar", Some(&true.to_value()));
         // Whether the sheet was open when the window went wide, to open it
-        // again when it goes narrow (it stayed closed, found by the user).
+        // again when it goes narrow.
         let was_open = Rc::new(Cell::new(false));
-        let (bar, player, frame, sheet, reopen) = (
-            self.bar.clone(),
+        let (bar, frame, sheet, reopen) = (
             self.bar.clone(),
             self.frame.clone(),
             self.sheet.clone(),
@@ -161,26 +159,21 @@ impl App {
         breakpoint.connect_apply(move |_| {
             episode_row::set_narrow(true);
             selection_bar::set_narrow(true);
-            frame.remove(&player);
-            sheet.set_sheet(Some(&player));
+            frame.remove(&bar);
+            sheet.set_sheet(Some(&bar));
             bar.set_sheet(true);
             if reopen.take() {
                 sheet.set_open(true);
             }
         });
-        let (bar, player, frame, sheet) = (
-            self.bar.clone(),
-            self.bar.clone(),
-            self.frame.clone(),
-            self.sheet.clone(),
-        );
+        let (bar, frame, sheet) = (self.bar.clone(), self.frame.clone(), self.sheet.clone());
         breakpoint.connect_unapply(move |_| {
             episode_row::set_narrow(false);
             selection_bar::set_narrow(false);
             was_open.set(sheet.is_open());
             sheet.set_open(false);
             sheet.set_sheet(None::<&gtk::Widget>);
-            frame.add_bottom_bar(&player);
+            frame.add_bottom_bar(&bar);
             bar.set_sheet(false);
         });
         breakpoint.add_setter(
@@ -189,6 +182,11 @@ impl App {
             Some(&adw::SidebarMode::Page.to_value()),
         );
         breakpoint
+    }
+
+    /// The window everything is in.
+    pub(super) fn window(&self) -> Option<adw::ApplicationWindow> {
+        self.widgets.toasts.root().and_downcast()
     }
 
     pub(super) fn restore_window_state(&self, window: &adw::ApplicationWindow) {
@@ -212,10 +210,9 @@ fn narrow_condition() -> adw::BreakpointCondition {
 
 /// The details pane in the narrow layout: collapsed over the window, full
 /// width, and closed; widening puts back whether it was open, or keeps it
-/// open if it was opened while narrow. That is done
-/// by hand: a setter on `show-sidebar` was not put back when the
-/// breakpoint unapplied, so widening closed the pane (found by the user
-/// 2026-11-12, once the pane was pinned).
+/// open if it was opened while narrow. That is done by hand: a setter on
+/// `show-sidebar` is not put back when the breakpoint unapplies with the
+/// pane pinned, so widening would close the pane.
 fn add_details_setters(breakpoint: &adw::Breakpoint, split: &adw::OverlaySplitView) {
     breakpoint.add_setter(split, "collapsed", Some(&true.to_value()));
     breakpoint.add_setter(split, "max-sidebar-width", Some(&FULL_WIDTH.to_value()));

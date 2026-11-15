@@ -38,10 +38,7 @@ pub fn parse_npt(value: &str) -> Option<Duration> {
 /// weekday wrong or use RFC 3339, so try those too.
 pub fn parse_date(value: &str) -> Option<DateTime<Utc>> {
     let value = value.trim();
-    let without_weekday = value
-        .split_once(',')
-        .map(|(_, rest)| rest.trim())
-        .unwrap_or(value);
+    let without_weekday = value.split_once(',').map_or(value, |(_, rest)| rest.trim());
     DateTime::parse_from_rfc2822(value)
         .or_else(|_| DateTime::parse_from_rfc2822(without_weekday))
         .or_else(|_| DateTime::parse_from_rfc3339(value))

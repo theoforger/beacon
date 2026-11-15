@@ -14,7 +14,7 @@ use url::Url;
 use super::Store;
 use crate::error::StoreError;
 use crate::model::{EpisodeId, ShowId};
-use crate::sync::{EpisodeAction, SubscriptionChanges, finished};
+use crate::sync::{ActionKind, EpisodeAction, SubscriptionChanges, finished};
 
 /// The account Beacon syncs with. Its app password is in the keyring.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,7 +70,7 @@ impl PendingPlay {
             podcast: self.feed_url.clone(),
             episode: self.episode_url.clone(),
             guid: (self.guid != self.episode_url).then(|| self.guid.clone()),
-            action: crate::sync::ActionKind::Play,
+            action: ActionKind::Play,
             timestamp: DateTime::from_timestamp(self.changed_at.max(not_before), 0)
                 .unwrap_or_default(),
             started: u64::try_from(self.started).ok(),
@@ -139,9 +139,7 @@ impl Store {
     /// sync sends the whole library.
     pub fn set_sync_account(&self, server: &Url, user: &str) -> Result<(), StoreError> {
         let tx = self.conn.unchecked_transaction()?;
-        tx.execute("DELETE FROM sync_account", [])?;
-        tx.execute("DELETE FROM sync_shows", [])?;
-        tx.execute("DELETE FROM sync_episodes", [])?;
+        clear_account(&tx)?;
         tx.execute(
             "INSERT INTO sync_account (id, server, user) VALUES (1, ?1, ?2)",
             params![server, user],
@@ -153,9 +151,7 @@ impl Store {
     /// Log Out: the account and every pending change go.
     pub fn remove_sync_account(&self) -> Result<(), StoreError> {
         let tx = self.conn.unchecked_transaction()?;
-        tx.execute("DELETE FROM sync_account", [])?;
-        tx.execute("DELETE FROM sync_shows", [])?;
-        tx.execute("DELETE FROM sync_episodes", [])?;
+        clear_account(&tx)?;
         tx.commit()?;
         Ok(())
     }
@@ -380,8 +376,7 @@ impl Store {
         self.quietly(|store| {
             let tx = store.conn.unchecked_transaction()?;
             if finished(action) {
-                store.set_played(id, true, action.timestamp)?;
-                store.set_position(id, Duration::ZERO)?;
+                store.finish(id, action.timestamp)?;
             } else if let Some(position) = action.position {
                 store.set_position(id, Duration::from_secs(position))?;
             }
@@ -397,6 +392,14 @@ impl Store {
             })
         })
     }
+}
+
+/// Remove the account and every pending change.
+fn clear_account(tx: &rusqlite::Transaction<'_>) -> Result<(), StoreError> {
+    tx.execute("DELETE FROM sync_account", [])?;
+    tx.execute("DELETE FROM sync_shows", [])?;
+    tx.execute("DELETE FROM sync_episodes", [])?;
+    Ok(())
 }
 
 #[cfg(test)]

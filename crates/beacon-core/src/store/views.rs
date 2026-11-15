@@ -7,7 +7,6 @@ use std::collections::HashMap;
 use chrono::{DateTime, Utc};
 
 use super::Store;
-use super::rows::{EPISODE_COLUMNS, episode_from_row};
 use crate::error::StoreError;
 use crate::model::{Episode, LibraryCounts, ShowId};
 
@@ -45,33 +44,16 @@ impl Store {
 
     /// Episodes of every show published since `since`, newest first.
     pub fn recent_episodes(&self, since: DateTime<Utc>) -> Result<Vec<Episode>, StoreError> {
-        let mut stmt = self.conn.prepare(&format!(
-            "{EPISODE_COLUMNS} WHERE published_at >= ?1 ORDER BY published_at DESC, id DESC"
-        ))?;
-        let episodes = stmt
-            .query_map([since], episode_from_row)?
-            .collect::<Result<_, _>>()?;
-        Ok(episodes)
+        self.episodes_where("published_at >= ?1", [since])
     }
 
     /// The favourite episodes, newest first.
     pub fn favorite_episodes(&self) -> Result<Vec<Episode>, StoreError> {
-        self.episodes_where("favorite = 1")
+        self.episodes_where("favorite = 1", [])
     }
 
     /// The downloaded episodes, newest first.
     pub fn downloaded_episodes(&self) -> Result<Vec<Episode>, StoreError> {
-        self.episodes_where("download_path IS NOT NULL")
-    }
-
-    /// Episodes of every show matching `condition`, newest first.
-    fn episodes_where(&self, condition: &str) -> Result<Vec<Episode>, StoreError> {
-        let mut stmt = self.conn.prepare(&format!(
-            "{EPISODE_COLUMNS} WHERE {condition} ORDER BY published_at DESC, id DESC"
-        ))?;
-        let episodes = stmt
-            .query_map([], episode_from_row)?
-            .collect::<Result<_, _>>()?;
-        Ok(episodes)
+        self.episodes_where("download_path IS NOT NULL", [])
     }
 }

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The player bar's Chapters button (asked by the user, 2026-11-08, in
-//! place of Favourite): a popover listing the playing episode's chapters,
+//! The player bar's Chapters button: a popover listing the playing episode's chapters,
 //! the one playing grey with its time in the accent colour, choosing one
 //! seeks to it; and a tick on
 //! the seek bar where each chapter starts.
@@ -21,10 +20,10 @@ use std::rc::Rc;
 use beacon_core::model::Chapter;
 use beacon_core::playback;
 use gettextrs::gettext;
-use gtk::{self, prelude::*};
+use gtk::prelude::*;
 
 use super::{PlayerBarOutput, Sender};
-use crate::ui::chapter_list;
+use crate::ui::widgets::chapter_list;
 
 /// The popover's list is at most this tall, scrolling beyond it, and at
 /// most a third of the window's height, but never shorter than

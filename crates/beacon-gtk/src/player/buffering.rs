@@ -3,7 +3,7 @@
 //! How much of an episode the player holds. Streams are buffered to a file
 //! as a whole (playbin's download buffering), so playback survives a
 //! dropped connection, seeking back is instant, and the seek bar can show
-//! how far it got (asked by the user 2026-11-09).
+//! how far it got.
 
 use std::path::Path;
 

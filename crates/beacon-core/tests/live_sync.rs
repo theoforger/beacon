@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The M6 scenario against a real nextcloud-gpodder server, with two
+//! The sync scenario against a real nextcloud-gpodder server, with two
 //! libraries standing in for two devices. Not run in CI, which never calls
 //! live servers:
 //!

@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use gtk::{gdk, gdk_pixbuf, gio, glib, prelude::*};
 
-use crate::ui::widgets::smooth_texture::SmoothTexture;
+use super::smooth_texture::SmoothTexture;
 
 /// A cover image and the pixels it is decoded at.
 pub type Key = (PathBuf, i32);

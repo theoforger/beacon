@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What can be done to one episode, offered the same way by a row's menu
-//! and the details pane's More Options (which took the place of the pane's
-//! toggles, asked by the user 2026-11-08): queue, download, favourite,
-//! played and Reset Progress, each worded for the episode's state.
+//! and the details pane's More Options: queue, download, favourite, played
+//! and Reset Progress, each worded for the episode's state.
 
 use gettextrs::gettext;
 use gtk::{gio, prelude::*};
@@ -62,7 +61,7 @@ pub fn menu(item: &EpisodeItem, group: &str) -> gio::Menu {
         }),
         Some(&action("played")),
     );
-    // Only where there is progress to reset (asked by the user, 2026-11-08).
+    // Only where there is progress to reset.
     if !state.position.is_zero() {
         menu.append(Some(&gettext("_Reset Progress")), Some(&action("reset")));
     }

@@ -25,15 +25,19 @@ beacon/
     testing.md
   crates/
     beacon-core/            no GTK
-      src/model/            domain types: Show, Episode, Season, QueueItem
+      src/model/            domain types: Show, Episode, Season, filters and sort order
       src/store/            SQLite, migrations/, queries
       src/services/         feeds, itunes, downloads, cleanup, opml
       src/sync/             gpodder payloads, SyncBackend, nextcloud-gpodder, keyring, SyncService
     beacon-gtk/             the app
-      src/main.rs, app.rs   window, sections, breakpoints
-      src/ui/               sidebar, content pages, details pane, player bar
-      src/ui/widgets/       episode row, cover, category tile
-      src/ui/dialogs/       preferences, about, shortcuts, opml import
+      src/main.rs, app/     window, sections, breakpoints, background work
+      src/app/loaders/      view models read from the store
+      src/ui/               sidebar, content pane, details pane, player bar, view models
+      src/ui/sections/      Shows grid, the episode-list sections, search results
+      src/ui/show_page/     podcast page and preview: hero, search, header title
+      src/ui/add_page/      Add page and directory results
+      src/ui/widgets/       episode row and list, covers, filter button, selection bar
+      src/ui/dialogs/       preferences, about, confirmation alert, opml import and export
       src/player/           GstPlay wrapper, MPRIS
   tests/fixtures/           sample feeds (seasons, chapters), OPML files
 ```
@@ -51,7 +55,6 @@ Map every mockup element to a stock libadwaita widget first. A custom widget nee
 | Window and three columns | `AdwApplicationWindow`, `AdwNavigationSplitView` for sidebar and content, `AdwOverlaySplitView` for the details pane | An `AdwBreakpoint` at 760sp collapses to pages |
 | Header bars | `AdwHeaderBar` in an `AdwToolbarView` | Sidebar header and content header are separate bars |
 | Sidebar | `AdwSidebar` | |
-| All, Unplayed and the search scope | `AdwToggleGroup` | |
 | Empty states | `AdwStatusPage` | Suggested pill button for Search Online |
 | Search | `GtkSearchBar` with `GtkSearchEntry`, toggled from the header | Ctrl+F |
 | Episode lists | A one-column `GtkGridView` (read as a list) over a `gio::ListStore` | Hundreds of rows; the HIG limits boxed lists to small ones; a list view keeps 200 rows, too many to restyle when the narrow layout moves the page |
@@ -66,20 +69,20 @@ Map every mockup element to a stock libadwaita widget first. A custom widget nee
 
 ### Crates
 
-- `beacon-core`: model, store and feed services (M1). Not yet used by the app; M2 and M3 connect it.
+- `beacon-core`: model, store and services (feeds, iTunes, downloads, cleanup, OPML, sync).
 - `beacon-gtk`: the app (binary `beacon`). Depends on `beacon-core`, never the reverse.
 
 ### M0
 
 - `main.rs`: logging, gettext, GResource registration, `AdwApplication`, `app.quit` (Ctrl+Q), `window.close` (Ctrl+W).
 - `app/`: `App`, held by the window, an `AdwApplicationWindow` subclass (`app/object.rs`), holding an `AdwNavigationSplitView` (sidebar and content, each an `AdwToolbarView` with its own `AdwHeaderBar`). An `AdwBreakpoint` at 760sp collapses the split view. The window size is saved in GSettings.
-- `ui/dialogs/about.rs`: `AdwAboutDialog`.
+- `ui/dialogs/about.rs`: `AdwAboutDialog`. `ui/dialogs/confirm.rs`: the `AdwAlertDialog` every confirmation uses (Cancel, which Escape chooses, and the action; a suggested action is the default, a destructive one has none).
 - `data/shortcuts-dialog.ui`: loaded automatically by `AdwApplication`, which also provides `app.shortcuts` (Ctrl+?).
 - `data/style.css`: loaded automatically from the resource base path `/com/theoforger/Beacon/`.
 
 ### M1
 
-- `model/`: `Show` and `Episode` (database identity plus the listener's state) wrap `ShowInfo` and `EpisodeInfo` (what the feed says). Also `Season`, `Enclosure`, `Chapter`, `QueueItem`, `ParsedFeed`.
+- `model/`: `Show` and `Episode` (database identity plus the listener's state) wrap `ShowInfo` and `EpisodeInfo` (what the feed says). Also `Season`, `Enclosure`, `Chapter`, `ParsedFeed`.
 - `store/`: `Store` over SQLite. Migrations in `store/migrations/`, applied in order by `store::migrate` and counted in `PRAGMA user_version`. Tables `shows`, `episodes` (unique on show and GUID, with the listener's state columns), `chapters`, `queue`, plus FTS5 tables `shows_fts` and `episodes_fts` kept in sync by triggers. `sync_episodes` inserts new episodes and updates metadata of known ones in one transaction, never touching state.
 - `services/feeds/`: `FeedClient` fetches; `parse_feed` reads RSS 2.0 with the iTunes, Podcasting 2.0 and Podlove Simple Chapters namespaces (`rss` crate). `time.rs` parses durations and loose `<pubDate>` values.
 - `services/covers.rs`: `CoverCache` keyed by the SHA-256 of the image URL; writes through a `.part` file.
@@ -100,20 +103,20 @@ Map every mockup element to a stock libadwaita widget first. A custom widget nee
 - Core: `browse.rs` (recency groups, season groups, sorting), the "new" rule on `EpisodeState`, `EpisodeFilter`, `SortOrder`, `ShowPrefs`, `LibraryCounts`; `store/state.rs` (played, seen, favourites, queue, page preferences, unsubscribe) and `store/views.rs` (counts, new counts, recent episodes); migration 002; `text.rs`; `Library::open` and `refresh_all`.
 - `app/`: `mod.rs` holds the window, its actions (`win.refresh` added, Ctrl+R and F5) and an `AdwToastOverlay`; `library.rs` reloads every view from the store after each change, applies row actions, runs subscribe and refresh in the background (`app/sender.rs`), and confirms unsubscribing with an `AdwAlertDialog`; `window.rs` holds the narrow breakpoint and window size.
 - `ui/models.rs`: view models (`EpisodeItem`, `ShowCard`, `ShowPageData`) and their loaders; views never read the store.
-- `ui/content.rs` hosts `ShowsGrid` (a `GtkGridView`), `NewView` (a heading and a card of episodes per recency group) and the deeper pages `ShowPage` (the hero, then a card per season under a `GtkExpander` heading, or one card) and `AddPage`. `ui/episode_list.rs` is each page's one recycling list (a one-column `GtkGridView`), holding the header, headings and episodes so that only the rows on screen exist, and changing only the entries that changed (2026-11-08; until then a `GtkListBox` per group, filled at idle priority).
-- `ui/page_filters.rs`: the filter button (sort, played, downloaded, Reset Sort and Filters, the accent dot), which owns its `filter.*` actions; used by podcast pages and New.
-- `ui/widgets/episode_row.rs` (its menu built when opened), `ui/covers.rs` (square covers, fixed-size or filling a grid column, art cropped to the square), `ui/widgets/smooth_texture.rs` (draws covers with a trilinear filter), `ui/format.rs` (subtitles, lengths, dates, headers), `ui/errors.rs` (a translated message per error variant).
+- `ui/content.rs` hosts `ShowsGrid` (a `GtkGridView`), `NewView` (a heading and a card of episodes per recency group) and the deeper pages `ShowPage` (the hero, then a card per season under a `GtkExpander` heading, or one card) and `AddPage`. `ui/widgets/episode_list.rs` is each page's one recycling list (a one-column `GtkGridView`), holding the header, headings and episodes so that only the rows on screen exist, and changing only the entries that changed (2026-11-08; until then a `GtkListBox` per group, filled at idle priority).
+- `ui/widgets/page_filters.rs`: the filter button (sort, played, downloaded, Reset Sort and Filters, the accent dot), which owns its `filter.*` actions; used by podcast pages and New.
+- `ui/widgets/episode_row.rs` (its menu built when opened), `ui/widgets/covers.rs` (square covers, fixed-size or filling a grid column, art cropped to the square), `ui/widgets/smooth_texture.rs` (draws covers with a trilinear filter), `ui/format.rs` (subtitles, lengths, dates, headers), `ui/errors.rs` (a translated message per error variant).
 
 ### M4
 
 - Core: `playback.rs` (resume, skips, speeds, saving, the sleep timer and fade, the current chapter); `Store::set_position` and `Store::finish`; `PlaybackError`.
 - `player/`: `Player`, a `GstPlay` wrapper reporting `PlayerEvent`s (state, position, duration, end, error) on the main loop, with a second `GstPlay` that preloads the next episode; `player/tests.rs` plays a local file to a silent sink, and plays a preloaded one.
-- Queue: `beacon_core::queue` (what follows the playing episode, reordering), `ui/queue_data.rs` (reads the queue and the source list in its view's order), `ui/queue_view.rs` (the Queue section), `ui/episodes_view.rs` (Favorites and Downloaded), `ui/content/lists.rs` (the list sections, their shared selection and Clear), `app/` (remembers the source list, auto-continues, preloads).
+- Queue: `beacon_core::queue` (what follows the playing episode, reordering), `app/loaders/queue.rs` (reads the queue and the source list in its view's order), `ui/queue_view.rs` (the Queue section), `ui/episodes_view.rs` (Favorites and Downloaded), `ui/content/lists.rs` (the list sections, their shared selection and Clear), `app/` (remembers the source list, auto-continues, preloads).
 - `app/playback.rs`: starts the player with the remembered volume and speed, plays a row's episode (or pauses and resumes it), saves the position while playing, on pause and on close, and marks finished episodes played.
 - After review: `text::markup` (description HTML to Pango markup); the podcast page header in the mockup's layout, with More Options in the page's header bar; episode lists paged, rebinding only changed rows (list views since 2026-11-08).
-- `ui/player_bar/`: the player bar (now playing, Chapters, transport, seek, speed, sleep timer, volume): `mod.rs` renders state and sends typed outputs, `build.rs` makes its widgets, `chapters.rs` the Chapters popover and the seek bar's chapter ticks (Favourite until 2026-11-08); `app/controls.rs` acts on them (seeking, speed and volume remembered, the sleep timer's fade, Next Episode, opening details). `ui/chapter_list.rs` makes chapter rows for the popover and the details pane. Rows show Pause for the playing episode through `episode_row::show_playing`.
+- `ui/player_bar/`: the player bar (now playing, Chapters, transport, seek, speed, sleep timer, volume): `mod.rs` renders state and sends typed outputs, `build.rs` makes its widgets, `chapters.rs` the Chapters popover and the seek bar's chapter ticks (Favourite until 2026-11-08); `app/controls.rs` acts on them (seeking, speed and volume remembered, the sleep timer's fade, Next Episode, opening details). `ui/widgets/chapter_list.rs` makes chapter rows for the popover and the details pane. Rows show Pause for the playing episode through `episode_row::show_playing`.
 - `ui/details_pane/`: `mod.rs` renders the episode, the play state and the current chapter, and sends typed outputs (an action, open the show, play from a chapter); `build.rs` makes its widgets, with More Options beside Play. `ui/episode_actions.rs` is the episode's actions as a menu section and an action group, shared by a row's menu and More Options. Core: `services/feeds/chapters.rs` reads JSON chapters files; `Library::chapters` fetches them once and keeps them.
-- Selection mode: `ui/selection.rs` (a page's selected episodes, shared by its rows and bar), `ui/selection_bar.rs` (Select button, selection header, action bar, Ctrl+A and Escape), `ui/widgets/episode_row/selecting.rs` (check box, hover, secondary click, long press). Rows get a `RowSetup` (actions, show identity, selection). Core: `EpisodeChange` and `Store::change_episodes`.
+- Selection mode: `ui/selection.rs` (a page's selected episodes, shared by its rows and bar), `ui/widgets/selection_bar.rs` (Select button, selection header, action bar, Ctrl+A and Escape), `ui/widgets/episode_row/selecting.rs` (check box, hover, secondary click, long press). Rows get a `RowSetup` (actions, show identity, selection). Core: `EpisodeChange` and `Store::change_episodes`.
 - MPRIS: `player/mpris.rs` (the `mpris-server` player on the main loop, reporting `MediaControl`s), `app/media.rs` (keeps it told what plays and acts on what it asks, as the player bar's controls do). Core: `playback::seek_by` and `seek_to`.
 - Narrow player (2026-11-07): `app/window.rs` builds an `AdwBottomSheet` around a toolbar view and the main view, and the narrow breakpoint moves only the player bar from the toolbar into the sheet (an `AdwMultiLayoutView` until 2026-11-08, which moved the whole main view); `ui/player_bar/compact.rs` holds the slim bar and the sheet's header, and `PlayerBarWidgets::set_sheet` lays the player out as the sheet's column.
 - Sweep (2026-11-04): `app/library.rs` keeps background loading (`Parts`, `load`, `job`, `reload`, `loaded`); what the views ask for (row actions, opening and leaving shows, subscribing, refreshing) moved to `app/actions.rs`. `Library::refresh_all` fetches up to four feeds at once.
@@ -132,8 +135,8 @@ Map every mockup element to a stock libadwaita widget first. A custom widget nee
 ### M7
 
 - Core: `services/itunes/` (`ItunesClient`: `search` and `lookup` with a day's cache and the 20-a-minute `RateLimiter`; `parse_results`, `search_url`, `lookup_url`, `apple_podcasts_id`, `country_from_locale`, `resolve_country`, `STOREFRONTS`, `empty_artwork_dir`); `ItunesError`. `Store::search_shows`, `search_episodes` and `search_show_episodes` (every word a prefix, ranked by `bm25`). `Library::preview` and `subscribe_preview` (`FeedPreview`).
-- Search, each of its own page (2026-11-11): `ui/search_data.rs` (`SearchResults` of one section: Shows' cards, or a section's episodes filtered in its order), `ui/search_view.rs` (shows tiles or the episodes' card; No Results Found, with Search Online in Shows only), `ui/content/search.rs` (the root page's query, title and per-section placeholder), `ui/show_search.rs` (a podcast page's bar, which typing opens), `ui/show_title.rs` (the page's header title, shown once the hero's has scrolled away). `app/library.rs` loads the section's list and filters it as a `Parts::search` job, and a podcast page narrowed by `show_page(…, query)`.
-- Add and preview: `ui/add_page/` (`mod.rs` the states and requests, `build.rs` the widgets, `typed.rs` what the field holds), `ui/directory_row.rs` (a result's `AdwActionRow`), `ui/show_page/` (the podcast page, also a show's preview: `mod.rs` the page and its messages, `build.rs` its widgets, `preview.rs` what only a preview does, `menu.rs` More Options), `ui/preview_data.rs` (a preview's page data from the directory, then from the feed), `ui/content/directory.rs` (the Add page's and the preview's routing), `app/directory.rs` (searches, lookups, thumbnails into the scratch cache, previews and subscribing from one). Preferences' Podcast Directory group (`directory-country`).
+- Search, each of its own page (2026-11-11): `app/loaders/search.rs` (`SearchResults` of one section: Shows' cards, or a section's episodes filtered in its order), `ui/sections/search_view.rs` (shows tiles or the episodes' card; No Results Found, with Search Online in Shows only), `ui/content/search.rs` (the root page's query, title and per-section placeholder), `ui/show_page/search.rs` (a podcast page's bar, which typing opens), `ui/show_page/title.rs` (the page's header title, shown once the hero's has scrolled away). `app/library.rs` loads the section's list and filters it as a `Parts::search` job, and a podcast page narrowed by `show_page(…, query)`.
+- Add and preview: `ui/add_page/` (`mod.rs` the states and requests, `build.rs` the widgets, `typed.rs` what the field holds), `ui/add_page/directory_row.rs` (a result's `AdwActionRow`), `ui/show_page/` (the podcast page, also a show's preview: `mod.rs` the page and its messages, `build.rs` its widgets, `preview.rs` what only a preview does, `menu.rs` More Options), `ui/show_page/preview_data.rs` (a preview's page data from the directory, then from the feed), `ui/content/directory.rs` (the Add page's and the preview's routing), `app/directory.rs` (searches, lookups, thumbnails into the scratch cache, previews and subscribing from one). Preferences' Podcast Directory group (`directory-country`).
 - The content pane's messages moved to `ui/content/messages.rs` and its pages' outputs to `ui/content/routes.rs`.
 - CI: `.github/workflows/itunes-live.yml`, a scheduled check of the live API (`tests/live_itunes.rs`) that cannot block merges.
 
@@ -141,5 +144,13 @@ Map every mockup element to a stock libadwaita widget first. A custom widget nee
 
 - Core: `services/opml.rs` (`parse`, which flattens nested outlines and reads attribute names in any letter case; `normalise`; `plan`, which leaves out repeats and feeds already subscribed to; `write`, OPML 2.0), with `quick-xml`; `OpmlError`. `Library::read_opml`, `preview_feeds` (each feed's preview, four at a time, reported as each finishes), `import` (`ToImport`: from a preview, or by address; four at a time), `shows` and `export_opml` (the chosen shows).
 - `app/opml/`: `win.import` and `win.export` (the main menu's Import and Export Subscriptions; Export only with shows). `import.rs`: the Import dialog, the file read (chosen through `GtkFileDialog` or dropped), the previews loading (stopped when the dialog closes; a generation tells one file's from another's), and the import under way: Shows shown, its progress in the content's refresh bar (`ContentInput::ImportProgress`, `RefreshBar::set_import`), a toast at the end. `mod.rs`: the messages, the Export dialog and the save dialog.
-- `ui/feed_picker.rs`: the list to choose podcasts from (check box, cover, title, feed address; Select All or Select None). `ui/dialogs/import.rs`: the Import dialog, a drop box with Choose File… (a `GtkDropTarget`) then the list, with Cancel, Import and one loading bar; the import's wording. `ui/dialogs/export.rs`: the Export dialog, the list with Cancel and Export….
+- `ui/widgets/feed_picker.rs`: the list to choose podcasts from (check box, cover, title, feed address; Select All or Select None). `ui/dialogs/import.rs`: the Import dialog, a drop box with Choose File… (a `GtkDropTarget`) then the list, with Cancel, Import and one loading bar; the import's wording. `ui/dialogs/export.rs`: the Export dialog, the list with Cancel and Export….
 - Fixtures: `tests/fixtures/opml/`, files as GNOME Podcasts, AntennaPod, gPodder and Pocket Casts write them, an edge-case file and a damaged one; `crates/beacon-core/tests/opml.rs` imports each, exports and imports again.
+
+### Cleanup (2026-11-14)
+
+- `app/loaders/`: reading view models from the store (`mod.rs`: shows, New, podcast pages, Favorites, Downloaded, one episode; `queue.rs`: the Queue and what plays next; `search.rs`: a section's search), moved out of `ui/` so the UI layer reads nothing. The types stay in `ui/models.rs`, `QueueData` and `SearchResults` included.
+- `ui/sections/`: `list.rs` (`SectionList`, the one page widget of New, Queue, Favorites and Downloaded, given a `Listing`: entries, the items selection mode works on, and the empty state's text), with `new.rs`, `queue.rs` and `episodes.rs` working out each section's `Listing`; replaces `NewView`, `QueueView` and `EpisodesView`. Also `shows_grid.rs` and `search_view.rs`.
+- `ui/show_page/` gained `hero.rs`, `search.rs`, `title.rs` and `preview_data.rs`; `ui/add_page/` gained `directory_row.rs`; `ui/widgets/` gained the episode and chapter lists, covers and their cache, the play button, the filter button, the selection bar and the feed picker.
+- `ui/dialogs/confirm.rs`: the alert every confirmation uses.
+- `Library::refresh_all` returns `Result<RefreshSummary, StoreError>`; a library that cannot be read is a store error, not a failed show.

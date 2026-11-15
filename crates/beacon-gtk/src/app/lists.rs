@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The Clear buttons of Queue and Downloaded (asked by the user
-//! 2026-11-08). Clearing the queue can be undone from its toast, as the
-//! HIG's Toasts page has toasts offer; deleting downloads deletes files, so
-//! it asks first, as Unsubscribe does.
+//! The Clear buttons of Queue and Downloaded. Clearing the queue can be
+//! undone from its toast, as the HIG's Toasts page has toasts offer;
+//! deleting downloads deletes files, so it asks first, as Unsubscribe does.
 
 use adw::prelude::*;
+use beacon_core::StoreError;
 use beacon_core::model::EpisodeId;
 use gettextrs::{gettext, ngettext};
 
 use super::library::Parts;
 use super::{App, AppCommand, AppMsg, toast};
+use crate::ui::dialogs::confirm;
 use crate::ui::errors;
 
 impl App {
@@ -54,28 +55,21 @@ impl App {
         } else {
             gettext("Delete Download?")
         };
-        let dialog = adw::AlertDialog::new(
-            Some(&title),
-            Some(
-                &ngettext(
-                    "The downloaded episode will be removed from this device",
-                    "The {n} downloaded episodes will be removed from this device",
-                    ids.len() as u32,
-                )
-                .replace("{n}", &ids.len().to_string()),
-            ),
-        );
-        dialog.add_response("cancel", &gettext("_Cancel"));
-        dialog.add_response("delete", &gettext("_Delete"));
-        dialog.set_response_appearance("delete", adw::ResponseAppearance::Destructive);
-        // No default: the HIG keeps Return off destructive buttons, and
-        // Escape cancels.
-        dialog.set_close_response("cancel");
+        let body = ngettext(
+            "The downloaded episode will be removed from this device",
+            "The {n} downloaded episodes will be removed from this device",
+            ids.len() as u32,
+        )
+        .replace("{n}", &ids.len().to_string());
         let input = self.sender.clone();
-        dialog.connect_response(Some("delete"), move |_, _| {
-            input.input(AppMsg::DeleteDownloads(ids.clone()));
-        });
-        dialog.present(Some(root));
+        confirm::dialog(
+            &title,
+            &body,
+            &gettext("_Delete"),
+            adw::ResponseAppearance::Destructive,
+            move || input.input(AppMsg::DeleteDownloads(ids.clone())),
+        )
+        .present(Some(root));
     }
 
     pub(super) fn delete_downloads(&self, ids: Vec<EpisodeId>) {
@@ -86,7 +80,7 @@ impl App {
             .spawn_blocking(move || AppCommand::DownloadsDeleted(library.delete_downloads(&ids)));
     }
 
-    pub(super) fn downloads_deleted(&mut self, result: Result<usize, beacon_core::StoreError>) {
+    pub(super) fn downloads_deleted(&mut self, result: Result<usize, StoreError>) {
         match result {
             Ok(count) => toast(
                 &self.widgets.toasts,

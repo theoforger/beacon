@@ -10,7 +10,7 @@ use std::rc::Rc;
 
 use beacon_core::model::{DownloadFilter, EpisodeFilter, ShowPrefs, SortOrder};
 use gettextrs::gettext;
-use gtk::{self, gio, glib, prelude::*};
+use gtk::{gio, glib, prelude::*};
 
 pub const SORT: &str = "sort";
 pub const PLAYED: &str = "played";
@@ -46,8 +46,8 @@ fn menu() -> gio::Menu {
             // Translators: a section title in the Sort and Filter menu.
             gettext("Order"),
             vec![
-                (gettext("_Newest First"), "newest"),
-                (gettext("_Oldest First"), "oldest"),
+                (gettext("_Newest First"), SortOrder::NewestFirst.key()),
+                (gettext("_Oldest First"), SortOrder::OldestFirst.key()),
             ],
         ),
         (
@@ -56,9 +56,9 @@ fn menu() -> gio::Menu {
             // All, Played and Unplayed.
             gettext("Progress"),
             vec![
-                (gettext("_All"), "all"),
-                (gettext("_Played"), "played"),
-                (gettext("_Unplayed"), "unplayed"),
+                (gettext("_All"), EpisodeFilter::All.key()),
+                (gettext("_Played"), EpisodeFilter::Played.key()),
+                (gettext("_Unplayed"), EpisodeFilter::Unplayed.key()),
             ],
         ),
         (
@@ -68,9 +68,12 @@ fn menu() -> gio::Menu {
             gettext("Downloads"),
             vec![
                 // Translators: all episodes, whether downloaded or not.
-                (gettext("A_ll"), "all"),
-                (gettext("_Downloaded"), "downloaded"),
-                (gettext("No_t Downloaded"), "not-downloaded"),
+                (gettext("A_ll"), DownloadFilter::All.key()),
+                (gettext("_Downloaded"), DownloadFilter::Downloaded.key()),
+                (
+                    gettext("No_t Downloaded"),
+                    DownloadFilter::NotDownloaded.key(),
+                ),
             ],
         ),
     ] {
@@ -202,55 +205,18 @@ pub fn is_active(prefs: &ShowPrefs) -> bool {
 /// The action states that reflect `prefs`.
 pub fn states(prefs: &ShowPrefs) -> [(&'static str, &'static str); 3] {
     [
-        (
-            SORT,
-            match prefs.order {
-                SortOrder::NewestFirst => "newest",
-                SortOrder::OldestFirst => "oldest",
-            },
-        ),
-        (
-            PLAYED,
-            match prefs.played {
-                EpisodeFilter::All => "all",
-                EpisodeFilter::Played => "played",
-                EpisodeFilter::Unplayed => "unplayed",
-            },
-        ),
-        (
-            DOWNLOADED,
-            match prefs.downloaded {
-                DownloadFilter::All => "all",
-                DownloadFilter::Downloaded => "downloaded",
-                DownloadFilter::NotDownloaded => "not-downloaded",
-            },
-        ),
+        (SORT, prefs.order.key()),
+        (PLAYED, prefs.played.key()),
+        (DOWNLOADED, prefs.downloaded.key()),
     ]
 }
 
 /// `prefs` with the choice `value` made in the group `action`.
 pub fn apply(mut prefs: ShowPrefs, action: &str, value: &str) -> ShowPrefs {
     match action {
-        SORT => {
-            prefs.order = match value {
-                "oldest" => SortOrder::OldestFirst,
-                _ => SortOrder::NewestFirst,
-            }
-        }
-        PLAYED => {
-            prefs.played = match value {
-                "played" => EpisodeFilter::Played,
-                "unplayed" => EpisodeFilter::Unplayed,
-                _ => EpisodeFilter::All,
-            }
-        }
-        DOWNLOADED => {
-            prefs.downloaded = match value {
-                "downloaded" => DownloadFilter::Downloaded,
-                "not-downloaded" => DownloadFilter::NotDownloaded,
-                _ => DownloadFilter::All,
-            }
-        }
+        SORT => prefs.order = SortOrder::from_key(value),
+        PLAYED => prefs.played = EpisodeFilter::from_key(value),
+        DOWNLOADED => prefs.downloaded = DownloadFilter::from_key(value),
         _ => {}
     }
     prefs
@@ -293,14 +259,18 @@ mod tests {
         assert_eq!(Choice::Reset.apply(prefs), ShowPrefs::default());
         assert_eq!(
             Choice::Set(SORT, "oldest".into()).apply(ShowPrefs::default()),
-            apply(ShowPrefs::default(), SORT, "oldest")
+            apply(ShowPrefs::default(), SORT, SortOrder::OldestFirst.key())
         );
     }
 
     #[test]
     fn any_change_from_the_default_marks_the_button() {
         assert!(!is_active(&ShowPrefs::default()));
-        assert!(is_active(&apply(ShowPrefs::default(), SORT, "oldest")));
+        assert!(is_active(&apply(
+            ShowPrefs::default(),
+            SORT,
+            SortOrder::OldestFirst.key()
+        )));
         assert!(is_active(&apply(
             ShowPrefs::default(),
             DOWNLOADED,

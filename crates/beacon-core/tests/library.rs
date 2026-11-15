@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! M1 scenarios: subscribe from an RSS URL, refresh, and the ways that fails.
+//! Subscribe from an RSS URL, refresh, and the ways that fails.
 //! Feeds come from `tests/fixtures/` through a local HTTP server.
 
 use std::path::{Path, PathBuf};
@@ -354,7 +354,7 @@ async fn refreshing_everything_reports_new_episodes_and_failures() {
     gone.delete_async().await;
     serve(&server, "/plain.xml", fixture("plain-updated.xml", &server)).await;
 
-    let summary = setup.library.refresh_all().await;
+    let summary = setup.library.refresh_all().await.unwrap();
     assert_eq!(summary.added, 1);
     assert_eq!(summary.failed.len(), 1);
     assert_eq!(summary.failed[0].0, gone_id);
@@ -448,7 +448,7 @@ async fn refreshing_everything_fetches_feeds_side_by_side() {
     }
 
     let started = std::time::Instant::now();
-    let summary = setup.library.refresh_all().await;
+    let summary = setup.library.refresh_all().await.unwrap();
     let took = started.elapsed();
     assert_eq!(summary.added, 4);
     assert!(summary.failed.is_empty());

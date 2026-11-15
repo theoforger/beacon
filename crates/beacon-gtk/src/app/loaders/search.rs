@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What a section's search finds (`docs/specs/add-and-itunes.md`, Search
-//! in the library). Each search field searches only its own page (decided
-//! by the user 2026-11-11): Shows its shows, the other sections their own
-//! episodes, in the section's own order. Matching uses the store's
-//! full-text tables, every word a prefix.
+//! in the library). Each search field searches only its own page: Shows
+//! its shows, the other sections their own episodes, in the section's own
+//! order. Matching uses the store's full-text tables, every word a prefix.
 
 use std::collections::HashSet;
 
@@ -12,42 +11,11 @@ use beacon_core::StoreError;
 use beacon_core::store::Store;
 
 use crate::navigation::Location;
-use crate::ui::models::{self, EpisodeItem, ShowCard};
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct SearchResults {
-    /// What was searched for, as typed.
-    pub query: String,
-    /// The section searched.
-    pub section: Location,
-    pub shows: Vec<ShowCard>,
-    pub episodes: Vec<EpisodeItem>,
-}
-
-impl Default for SearchResults {
-    fn default() -> Self {
-        Self::new("", Location::Shows)
-    }
-}
-
-impl SearchResults {
-    pub fn new(query: &str, section: Location) -> Self {
-        Self {
-            query: query.to_owned(),
-            section,
-            shows: Vec::new(),
-            episodes: Vec::new(),
-        }
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.shows.is_empty() && self.episodes.is_empty()
-    }
-}
+use crate::ui::models::{EpisodeItem, SearchResults};
 
 /// Search `section` for `query`: Shows' cards, or `episodes`, the
 /// section's own list as it shows it.
-pub fn search(
+pub(in crate::app) fn search(
     store: &Store,
     query: &str,
     section: Location,
@@ -56,7 +24,7 @@ pub fn search(
     let mut results = SearchResults::new(query, section);
     if section == Location::Shows {
         let found: HashSet<_> = store.search_shows(query)?.into_iter().collect();
-        results.shows = models::show_cards(store)?
+        results.shows = super::show_cards(store)?
             .into_iter()
             .filter(|card| found.contains(&card.id))
             .collect();
@@ -77,7 +45,7 @@ mod tests {
     use url::Url;
 
     use super::*;
-    use crate::ui::models::Context;
+    use crate::app::loaders::Context;
 
     #[test]
     fn each_section_finds_only_its_own() {

@@ -5,13 +5,13 @@
 //! the playing episode was started from. Starting an episode takes it off
 //! the queue, so the playing one is never in it.
 
-use crate::model::EpisodeId;
+use crate::model::{EpisodeId, ShowId};
 
 /// The list an episode was started from, whose rest plays after the queue.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Source {
     New,
-    Show(crate::model::ShowId),
+    Show(ShowId),
     Favorites,
     Downloaded,
 }
@@ -38,7 +38,7 @@ impl Source {
                 .strip_prefix("show:")?
                 .parse()
                 .ok()
-                .map(|id| Source::Show(crate::model::ShowId(id))),
+                .map(|id| Source::Show(ShowId(id))),
         }
     }
 }

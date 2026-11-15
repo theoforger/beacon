@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Play buttons while their episode loads (asked by the user, 2026-11-07):
+//! Play buttons while their episode loads:
 //! every play button for the episode is greyed out and cannot be pressed
 //! until the player has the stream, and a spinner the size of the play icon
 //! shows over it in full colour. Libadwaita greys a disabled button with a
@@ -10,7 +10,7 @@
 
 use gettextrs::gettext;
 
-use gtk::{self, prelude::*};
+use gtk::prelude::*;
 
 use crate::player::PlaybackState;
 

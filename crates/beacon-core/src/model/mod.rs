@@ -142,12 +142,6 @@ impl EpisodeChange {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct QueueItem {
-    pub episode_id: EpisodeId,
-    pub position: u32,
-}
-
 /// One episode as parsed from a feed, with its inline chapters.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ParsedEpisode {
@@ -171,6 +165,24 @@ pub enum EpisodeFilter {
 }
 
 impl EpisodeFilter {
+    /// The filter as a stored value: "all", "played", "unplayed".
+    pub fn key(self) -> &'static str {
+        match self {
+            EpisodeFilter::All => "all",
+            EpisodeFilter::Played => "played",
+            EpisodeFilter::Unplayed => "unplayed",
+        }
+    }
+
+    /// The filter a stored value names; All for anything unknown.
+    pub fn from_key(key: &str) -> Self {
+        match key {
+            "played" => EpisodeFilter::Played,
+            "unplayed" => EpisodeFilter::Unplayed,
+            _ => EpisodeFilter::All,
+        }
+    }
+
     pub fn accepts(self, episode: &Episode) -> bool {
         match self {
             EpisodeFilter::All => true,
@@ -190,6 +202,24 @@ pub enum DownloadFilter {
 }
 
 impl DownloadFilter {
+    /// The filter as a stored value: "all", "downloaded", "not-downloaded".
+    pub fn key(self) -> &'static str {
+        match self {
+            DownloadFilter::All => "all",
+            DownloadFilter::Downloaded => "downloaded",
+            DownloadFilter::NotDownloaded => "not-downloaded",
+        }
+    }
+
+    /// The filter a stored value names; All for anything unknown.
+    pub fn from_key(key: &str) -> Self {
+        match key {
+            "downloaded" => DownloadFilter::Downloaded,
+            "not-downloaded" => DownloadFilter::NotDownloaded,
+            _ => DownloadFilter::All,
+        }
+    }
+
     pub fn accepts(self, episode: &Episode) -> bool {
         let downloaded = episode.state.download_path.is_some();
         match self {
@@ -205,6 +235,24 @@ pub enum SortOrder {
     #[default]
     NewestFirst,
     OldestFirst,
+}
+
+impl SortOrder {
+    /// The order as a stored value: "newest", "oldest".
+    pub fn key(self) -> &'static str {
+        match self {
+            SortOrder::NewestFirst => "newest",
+            SortOrder::OldestFirst => "oldest",
+        }
+    }
+
+    /// The order a stored value names; Newest First for anything unknown.
+    pub fn from_key(key: &str) -> Self {
+        match key {
+            "oldest" => SortOrder::OldestFirst,
+            _ => SortOrder::NewestFirst,
+        }
+    }
 }
 
 /// How a podcast page lists its episodes, remembered per show.

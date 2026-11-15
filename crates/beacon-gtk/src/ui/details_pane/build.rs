@@ -4,14 +4,14 @@
 
 use adw::prelude::*;
 use gettextrs::gettext;
-use gtk::{self, gio, pango};
+use gtk::{gio, pango};
 
 use super::{ACTIONS, COVER_SIZE, DetailsPaneInput, DetailsPaneOutput, DetailsPaneWidgets, Sender};
-use crate::ui::covers::Cover;
 use crate::ui::episode_actions;
 use crate::ui::links;
 use crate::ui::models::RowAction;
-use crate::ui::play_button;
+use crate::ui::widgets::covers::Cover;
+use crate::ui::widgets::play_button;
 
 fn heading(label: &str) -> gtk::Label {
     gtk::Label::builder()
@@ -79,7 +79,7 @@ pub(super) fn widgets(root: &adw::ToolbarView, sender: &Sender) -> DetailsPaneWi
 
     // Play, Pause or Resume, the one accent button, then More Options with
     // the episode's other actions, beside it as a row's menu is beside its
-    // Play (asked by the user 2026-11-08, rather than in the header).
+    // Play.
     let play = gtk::Button::builder()
         .valign(gtk::Align::Center)
         .css_classes(["pill", "suggested-action"])

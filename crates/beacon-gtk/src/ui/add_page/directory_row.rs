@@ -13,7 +13,7 @@ use beacon_core::model::ShowId;
 use beacon_core::services::itunes::DirectoryShow;
 use gettextrs::gettext;
 
-use crate::ui::covers::Cover;
+use crate::ui::widgets::covers::Cover;
 
 /// GNOME Podcasts' 64px.
 const COVER_SIZE: i32 = 64;

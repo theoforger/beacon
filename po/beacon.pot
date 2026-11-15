@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: beacon\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-13 00:01-0500\n"
+"POT-Creation-Date: 2026-11-13 10:04-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -22,176 +22,165 @@ msgstr ""
 msgid "Feed address copied"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/actions.rs:208
+#: crates/beacon-gtk/src/app/actions.rs:210
 #, rust-format
 msgid "Unsubscribe From {show}?"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/actions.rs:210
+#: crates/beacon-gtk/src/app/actions.rs:212
 msgid ""
 "Its episodes, your progress in them and your favorites from it are removed "
 "from your library"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/actions.rs:213
-#: crates/beacon-gtk/src/app/downloads.rs:177
-#: crates/beacon-gtk/src/app/lists.rs:68
-#: crates/beacon-gtk/src/app/sync/login.rs:198
-#: crates/beacon-gtk/src/ui/dialogs/export.rs:85
-#: crates/beacon-gtk/src/ui/dialogs/import.rs:114
-#: crates/beacon-gtk/src/ui/dialogs/sync_page.rs:172
-#: crates/beacon-gtk/src/ui/selection_bar.rs:228
-msgid "_Cancel"
-msgstr ""
-
 #: crates/beacon-gtk/src/app/actions.rs:214
-#: crates/beacon-gtk/src/ui/show_hero.rs:118
+#: crates/beacon-gtk/src/ui/show_page/hero.rs:118
 msgid "_Unsubscribe"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/actions.rs:243
+#: crates/beacon-gtk/src/app/actions.rs:238
 #, rust-format
 msgid "Unsubscribed from {show}"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/actions.rs:305
+#: crates/beacon-gtk/src/app/actions.rs:312
 #, rust-format
 msgid "Could not refresh {n} podcast"
 msgid_plural "Could not refresh {n} podcasts"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/beacon-gtk/src/app/actions.rs:314
+#: crates/beacon-gtk/src/app/actions.rs:321
 msgid "No new episodes"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/actions.rs:316
+#: crates/beacon-gtk/src/app/actions.rs:323
 #, rust-format
 msgid "{n} new episode"
 msgid_plural "{n} new episodes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/beacon-gtk/src/app/downloads.rs:167
+#: crates/beacon-gtk/src/app/downloads.rs:158
 #, rust-format
 msgid "Download {n} Episode?"
 msgid_plural "Download {n} Episodes?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/beacon-gtk/src/app/downloads.rs:174
+#: crates/beacon-gtk/src/app/downloads.rs:166
 msgid "Downloaded episodes take up space on this device until they are deleted"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/downloads.rs:178
-#: crates/beacon-gtk/src/ui/episode_actions.rs:45
-#: crates/beacon-gtk/src/ui/selection_bar.rs:308
+#: crates/beacon-gtk/src/app/downloads.rs:167
+#: crates/beacon-gtk/src/ui/episode_actions.rs:44
+#: crates/beacon-gtk/src/ui/widgets/selection_bar.rs:308
 msgid "_Download"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/downloads.rs:228
+#: crates/beacon-gtk/src/app/downloads.rs:213
 #, rust-format
 msgid "Deleted {n} old download"
 msgid_plural "Deleted {n} old downloads"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/beacon-gtk/src/app/library.rs:347
+#: crates/beacon-gtk/src/app/library.rs:351
 #, rust-format
 msgid "Subscribed to {show}"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/lists.rs:24
+#: crates/beacon-gtk/src/app/lists.rs:25
 msgid "Queue cleared"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/lists.rs:25
+#: crates/beacon-gtk/src/app/lists.rs:26
 msgid "_Undo"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/lists.rs:53
+#: crates/beacon-gtk/src/app/lists.rs:54
 msgid "Delete All Downloads?"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/lists.rs:55
+#: crates/beacon-gtk/src/app/lists.rs:56
 msgid "Delete Download?"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/lists.rs:61
+#: crates/beacon-gtk/src/app/lists.rs:59
 #, rust-format
 msgid "The downloaded episode will be removed from this device"
 msgid_plural "The {n} downloaded episodes will be removed from this device"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/beacon-gtk/src/app/lists.rs:69
+#: crates/beacon-gtk/src/app/lists.rs:68
 msgid "_Delete"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/lists.rs:94
+#: crates/beacon-gtk/src/app/lists.rs:88
 #, rust-format
 msgid "Deleted {n} download"
 msgid_plural "Deleted {n} downloads"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/beacon-gtk/src/app/opml/import.rs:54
+#: crates/beacon-gtk/src/app/opml/import.rs:63
 #: crates/beacon-gtk/src/ui/dialogs/import.rs:107
 #: crates/beacon-gtk/src/ui/dialogs/import.rs:112
 msgid "Import Subscriptions"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/opml/import.rs:55
+#: crates/beacon-gtk/src/app/opml/import.rs:64
 msgid "_Open"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/opml/import.rs:110
+#: crates/beacon-gtk/src/app/opml/import.rs:111
 msgid "The file lists no podcasts"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/opml/import.rs:112
+#: crates/beacon-gtk/src/app/opml/import.rs:113
 msgid "No new podcasts in the file"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/opml/import.rs:134
+#: crates/beacon-gtk/src/app/opml/import.rs:127
 #, rust-format
 msgid "{n} podcast in the file is already in your library"
 msgid_plural "{n} podcasts in the file are already in your library"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/beacon-gtk/src/app/opml/import.rs:195
+#: crates/beacon-gtk/src/app/opml/import.rs:176
 msgid "Already in your library"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/opml/mod.rs:88
+#: crates/beacon-gtk/src/app/opml/mod.rs:100
 msgid "OPML Files"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/opml/mod.rs:125
+#: crates/beacon-gtk/src/app/opml/mod.rs:137
 #: crates/beacon-gtk/src/ui/dialogs/export.rs:79
 #: crates/beacon-gtk/src/ui/dialogs/export.rs:83
 msgid "Export Subscriptions"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/opml/mod.rs:126
+#: crates/beacon-gtk/src/app/opml/mod.rs:138
 msgid "_Export"
 msgstr ""
 
 #. Translators: the suggested name of an exported file.
-#: crates/beacon-gtk/src/app/opml/mod.rs:128
+#: crates/beacon-gtk/src/app/opml/mod.rs:140
 msgid "podcasts"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/opml/mod.rs:181
+#: crates/beacon-gtk/src/app/opml/mod.rs:189
 #, rust-format
 msgid "Exported {n} podcast"
 msgid_plural "Exported {n} podcasts"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/beacon-gtk/src/app/setup.rs:241
-#: crates/beacon-gtk/src/app/setup.rs:254 crates/beacon-gtk/src/main.rs:28
+#: crates/beacon-gtk/src/app/setup.rs:243
+#: crates/beacon-gtk/src/app/setup.rs:256 crates/beacon-gtk/src/main.rs:28
 #: crates/beacon-gtk/src/player/mpris.rs:89
 #: crates/beacon-gtk/src/ui/dialogs/about.rs:10
 #: data/com.theoforger.Beacon.desktop.in:4
@@ -199,31 +188,31 @@ msgstr[1] ""
 msgid "Beacon"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/sync/login.rs:136
+#: crates/beacon-gtk/src/app/sync/login.rs:134
 msgid "Beacon Sync Account"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/sync/login.rs:160
+#: crates/beacon-gtk/src/app/sync/login.rs:158
 #, rust-format
 msgid "Logged in as {user}"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/sync/login.rs:193
+#: crates/beacon-gtk/src/app/sync/login.rs:192
 msgid "Log Out?"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/sync/login.rs:195
+#: crates/beacon-gtk/src/app/sync/login.rs:193
 msgid "Changes made since the last sync will not reach the server"
 msgstr ""
 
-#: crates/beacon-gtk/src/app/sync/login.rs:199
+#: crates/beacon-gtk/src/app/sync/login.rs:194
 msgid "_Log Out"
 msgstr ""
 
 #: crates/beacon-gtk/src/ui/add_page/build.rs:16
-#: crates/beacon-gtk/src/ui/shows_grid.rs:86
-#: crates/beacon-gtk/src/ui/shows_grid.rs:251
-#: crates/beacon-gtk/src/ui/shows_grid.rs:255
+#: crates/beacon-gtk/src/ui/sections/shows_grid.rs:86
+#: crates/beacon-gtk/src/ui/sections/shows_grid.rs:251
+#: crates/beacon-gtk/src/ui/sections/shows_grid.rs:255
 #: crates/beacon-gtk/src/ui/sidebar.rs:85
 #: crates/beacon-gtk/src/ui/sidebar.rs:87
 msgid "Add Podcast"
@@ -279,21 +268,27 @@ msgstr ""
 msgid "Could Not Search"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/add_page/mod.rs:323
+#. Translators: separates the parts of an episode's subtitle; a bullet,
+#. with a space either side.
+#. Translators: separates the parts of an episode's subtitle when a
+#. screen reader reads it; a pause, not a symbol.
+#: crates/beacon-gtk/src/ui/add_page/directory_row.rs:37
+#: crates/beacon-gtk/src/ui/format.rs:31 crates/beacon-gtk/src/ui/format.rs:44
+#: crates/beacon-gtk/src/ui/format.rs:70
+#: crates/beacon-gtk/src/ui/sections/queue.rs:89
+msgid " • "
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/add_page/directory_row.rs:60
+msgid "Subscribed"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/add_page/mod.rs:324
 msgid "Adding…"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/add_page/mod.rs:325
+#: crates/beacon-gtk/src/ui/add_page/mod.rs:326
 msgid "Add Feed"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/chapter_list.rs:45
-#, rust-format
-msgid "{time}, {title}"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/chapter_list.rs:59
-msgid "Playing now"
 msgstr ""
 
 #: crates/beacon-gtk/src/ui/content/build.rs:42
@@ -303,22 +298,33 @@ msgstr ""
 
 #: crates/beacon-gtk/src/ui/content/build.rs:49
 #: crates/beacon-gtk/src/ui/content/build.rs:51
-#: crates/beacon-gtk/src/ui/content/build.rs:69
-#: crates/beacon-gtk/src/ui/show_search.rs:25
-#: crates/beacon-gtk/src/ui/show_search.rs:27 data/shortcuts-dialog.ui:28
+#: crates/beacon-gtk/src/ui/content/build.rs:68
+#: crates/beacon-gtk/src/ui/show_page/search.rs:24
+#: crates/beacon-gtk/src/ui/show_page/search.rs:26 data/shortcuts-dialog.ui:28
 msgid "Search"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/content/lists.rs:138
+#. Translators: how a screen reader names the New section's list.
+#: crates/beacon-gtk/src/ui/content/lists.rs:56
+msgid "New Episodes"
+msgstr ""
+
+#. Translators: how a screen reader names the Queue section's list.
+#: crates/beacon-gtk/src/ui/content/lists.rs:58
+#: crates/beacon-gtk/src/ui/labels.rs:13
+msgid "Queue"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/content/lists.rs:133
 msgid "Clear Queue"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/content/lists.rs:140
+#: crates/beacon-gtk/src/ui/content/lists.rs:135
 msgid "Delete All Downloads"
 msgstr ""
 
 #: crates/beacon-gtk/src/ui/content/search.rs:64
-#: crates/beacon-gtk/src/ui/search_view.rs:159
+#: crates/beacon-gtk/src/ui/sections/search_view.rs:158
 msgid "Search Results"
 msgstr ""
 
@@ -404,13 +410,13 @@ msgstr ""
 
 #: crates/beacon-gtk/src/ui/details_pane/build.rs:127
 #: crates/beacon-gtk/src/ui/details_pane/build.rs:136
-#: crates/beacon-gtk/src/ui/player_bar/chapters.rs:49
-#: crates/beacon-gtk/src/ui/player_bar/chapters.rs:64
-#: crates/beacon-gtk/src/ui/player_bar/chapters.rs:114
+#: crates/beacon-gtk/src/ui/player_bar/chapters.rs:48
+#: crates/beacon-gtk/src/ui/player_bar/chapters.rs:63
+#: crates/beacon-gtk/src/ui/player_bar/chapters.rs:113
 msgid "Chapters"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/details_pane/mod.rs:288
+#: crates/beacon-gtk/src/ui/details_pane/mod.rs:287
 #, rust-format
 msgid "Open {show}"
 msgstr ""
@@ -418,6 +424,14 @@ msgstr ""
 #. Translators: Replace "translator-credits" with your name and email, one per line.
 #: crates/beacon-gtk/src/ui/dialogs/about.rs:18
 msgid "translator-credits"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/dialogs/confirm.rs:23
+#: crates/beacon-gtk/src/ui/dialogs/export.rs:85
+#: crates/beacon-gtk/src/ui/dialogs/import.rs:114
+#: crates/beacon-gtk/src/ui/dialogs/sync_page.rs:172
+#: crates/beacon-gtk/src/ui/widgets/selection_bar.rs:228
+msgid "_Cancel"
 msgstr ""
 
 #: crates/beacon-gtk/src/ui/dialogs/export.rs:90
@@ -521,7 +535,7 @@ msgstr ""
 #. Translators: a section title in the Sort and Filter menu, over
 #. All, Downloaded and Not Downloaded.
 #: crates/beacon-gtk/src/ui/dialogs/preferences.rs:134
-#: crates/beacon-gtk/src/ui/page_filters.rs:68
+#: crates/beacon-gtk/src/ui/widgets/page_filters.rs:68
 msgid "Downloads"
 msgstr ""
 
@@ -607,22 +621,6 @@ msgstr ""
 msgid "Never"
 msgstr ""
 
-#. Translators: separates the parts of an episode's subtitle; a bullet,
-#. with a space either side.
-#. Translators: separates the parts of an episode's subtitle when a
-#. screen reader reads it; a pause, not a symbol.
-#: crates/beacon-gtk/src/ui/directory_row.rs:37
-#: crates/beacon-gtk/src/ui/episodes_view.rs:154
-#: crates/beacon-gtk/src/ui/format.rs:30 crates/beacon-gtk/src/ui/format.rs:56
-#: crates/beacon-gtk/src/ui/format.rs:82
-#: crates/beacon-gtk/src/ui/queue_view.rs:187
-msgid " • "
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/directory_row.rs:60
-msgid "Subscribed"
-msgstr ""
-
 #. Translators: download progress, such as "12.1 MB of 30.0 MB
 #. downloaded".
 #: crates/beacon-gtk/src/ui/downloads.rs:40
@@ -637,79 +635,47 @@ msgstr ""
 msgid "{received} downloaded"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/episode_actions.rs:31
-#: crates/beacon-gtk/src/ui/selection_bar.rs:122
+#: crates/beacon-gtk/src/ui/episode_actions.rs:30
+#: crates/beacon-gtk/src/ui/widgets/selection_bar.rs:122
 msgid "Remove From _Queue"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/episode_actions.rs:33
-#: crates/beacon-gtk/src/ui/selection_bar.rs:127
+#: crates/beacon-gtk/src/ui/episode_actions.rs:32
+#: crates/beacon-gtk/src/ui/widgets/selection_bar.rs:127
 msgid "Add to _Queue"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/episode_actions.rs:41
+#: crates/beacon-gtk/src/ui/episode_actions.rs:40
 msgid "Cancel _Download"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/episode_actions.rs:43
+#: crates/beacon-gtk/src/ui/episode_actions.rs:42
 msgid "_Delete Download…"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/episode_actions.rs:51
-#: crates/beacon-gtk/src/ui/selection_bar.rs:134
+#: crates/beacon-gtk/src/ui/episode_actions.rs:50
+#: crates/beacon-gtk/src/ui/widgets/selection_bar.rs:134
 msgid "Remove From _Favorites"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/episode_actions.rs:53
-#: crates/beacon-gtk/src/ui/selection_bar.rs:139
+#: crates/beacon-gtk/src/ui/episode_actions.rs:52
+#: crates/beacon-gtk/src/ui/widgets/selection_bar.rs:139
 msgid "Add to _Favorites"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/episode_actions.rs:59
-#: crates/beacon-gtk/src/ui/selection_bar.rs:146
+#: crates/beacon-gtk/src/ui/episode_actions.rs:58
+#: crates/beacon-gtk/src/ui/widgets/selection_bar.rs:146
 msgid "Mark as _Unplayed"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/episode_actions.rs:61
-#: crates/beacon-gtk/src/ui/selection_bar.rs:151
+#: crates/beacon-gtk/src/ui/episode_actions.rs:60
+#: crates/beacon-gtk/src/ui/widgets/selection_bar.rs:151
 msgid "Mark as _Played"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/episode_actions.rs:67
+#: crates/beacon-gtk/src/ui/episode_actions.rs:66
 msgid "_Reset Progress"
 msgstr ""
-
-#: crates/beacon-gtk/src/ui/episodes_view.rs:128
-msgid "No Downloads"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/episodes_view.rs:129
-msgid "Download an episode to listen offline"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/episodes_view.rs:132
-msgid "No Favorites"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/episodes_view.rs:133
-msgid "Mark an episode as a favorite to find it here"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/episodes_view.rs:148
-#: crates/beacon-gtk/src/ui/queue_view.rs:182
-#: crates/beacon-gtk/src/ui/search_view.rs:266
-#, rust-format
-msgid "{n} Episode"
-msgid_plural "{n} Episodes"
-msgstr[0] ""
-msgstr[1] ""
-
-#: crates/beacon-gtk/src/ui/episodes_view.rs:156
-#, rust-format
-msgid "{n} Favorite"
-msgid_plural "{n} Favorites"
-msgstr[0] ""
-msgstr[1] ""
 
 #: crates/beacon-gtk/src/ui/errors.rs:16
 msgid "You are already subscribed to this podcast"
@@ -862,184 +828,163 @@ msgstr ""
 msgid "Not a list of subscriptions"
 msgstr ""
 
-#. Translators: how a screen reader names the list of podcasts to
-#. import or export.
-#: crates/beacon-gtk/src/ui/feed_picker.rs:121
-msgid "Podcasts"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/feed_picker.rs:188
+#: crates/beacon-gtk/src/ui/format.rs:39
+#: crates/beacon-gtk/src/ui/sections/search_view.rs:265
 #, rust-format
-msgid "{n} Podcast"
-msgid_plural "{n} Podcasts"
+msgid "{n} Episode"
+msgid_plural "{n} Episodes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/beacon-gtk/src/ui/feed_picker.rs:270
-#: crates/beacon-gtk/src/ui/selection_bar.rs:207
-msgid "Select _All"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/feed_picker.rs:272
-#: crates/beacon-gtk/src/ui/selection_bar.rs:210
-msgid "Select _None"
-msgstr ""
-
 #. Translators: a playback speed, as in "1.25×".
-#: crates/beacon-gtk/src/ui/format.rs:48
+#: crates/beacon-gtk/src/ui/format.rs:62
 #, rust-format
 msgid "{rate}×"
 msgstr ""
 
 #. Translators: separates the parts of an episode row when a screen
 #. reader reads it; a pause, not a symbol.
-#: crates/beacon-gtk/src/ui/format.rs:56
-#: crates/beacon-gtk/src/ui/widgets/episode_row/mod.rs:524
+#: crates/beacon-gtk/src/ui/format.rs:70
+#: crates/beacon-gtk/src/ui/widgets/episode_row/mod.rs:523
 msgid ", "
 msgstr ""
 
 #. Translators: as in "Season 3, Episode 2".
-#: crates/beacon-gtk/src/ui/format.rs:65
+#: crates/beacon-gtk/src/ui/format.rs:79
 #, rust-format
 msgid "Season {season}, Episode {episode}"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/format.rs:69
+#: crates/beacon-gtk/src/ui/format.rs:83
 #, rust-format
 msgid "Episode {episode}"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/format.rs:71 crates/beacon-gtk/src/ui/format.rs:184
+#: crates/beacon-gtk/src/ui/format.rs:85 crates/beacon-gtk/src/ui/format.rs:191
 #, rust-format
 msgid "Season {number}"
 msgstr ""
 
 #. Translators: season and episode numbers, as in "S3 E2".
-#: crates/beacon-gtk/src/ui/format.rs:90
+#: crates/beacon-gtk/src/ui/format.rs:97
 #, rust-format
 msgid "S{season} E{episode}"
 msgstr ""
 
 #. Translators: an episode number without a season, as in "E12".
-#: crates/beacon-gtk/src/ui/format.rs:96
+#: crates/beacon-gtk/src/ui/format.rs:103
 #, rust-format
 msgid "E{episode}"
 msgstr ""
 
 #. Translators: a season number without an episode, as in "S3".
-#: crates/beacon-gtk/src/ui/format.rs:100
+#: crates/beacon-gtk/src/ui/format.rs:107
 #, rust-format
 msgid "S{season}"
 msgstr ""
 
 #. Translators: a date in the current year, in GLib's strftime
 #. format, as in "Oct 27". Reorder freely.
-#: crates/beacon-gtk/src/ui/format.rs:121
+#: crates/beacon-gtk/src/ui/format.rs:128
 msgid "%b %-d"
 msgstr ""
 
 #. Translators: a date in another year, as in "Oct 27, 2025".
-#: crates/beacon-gtk/src/ui/format.rs:124
+#: crates/beacon-gtk/src/ui/format.rs:131
 msgid "%b %-d, %Y"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/format.rs:139
+#: crates/beacon-gtk/src/ui/format.rs:146
 msgid "%H:%M"
 msgstr ""
 
 #. Translators: when sync last finished, as in "Today at 14:05".
-#: crates/beacon-gtk/src/ui/format.rs:147
+#: crates/beacon-gtk/src/ui/format.rs:154
 #, rust-format
 msgid "Today at {time}"
 msgstr ""
 
 #. Translators: when sync last finished, as in "Oct 27 at 14:05".
-#: crates/beacon-gtk/src/ui/format.rs:150
+#: crates/beacon-gtk/src/ui/format.rs:157
 #, rust-format
 msgid "{date} at {time}"
 msgstr ""
 
 #. Translators: an episode length under an hour, as in "52 min".
-#: crates/beacon-gtk/src/ui/format.rs:162
+#: crates/beacon-gtk/src/ui/format.rs:169
 #, rust-format
 msgid "{minutes} min"
 msgstr ""
 
 #. Translators: an episode length of an hour or more, as in "1 h 6 min".
-#: crates/beacon-gtk/src/ui/format.rs:165
+#: crates/beacon-gtk/src/ui/format.rs:172
 #, rust-format
 msgid "{hours} h {minutes} min"
 msgstr ""
 
 #. Translators: a season header with its name, as in "Season 3: Deserts".
-#: crates/beacon-gtk/src/ui/format.rs:179
+#: crates/beacon-gtk/src/ui/format.rs:186
 #, rust-format
 msgid "Season {number}: {name}"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/format.rs:187
+#: crates/beacon-gtk/src/ui/format.rs:194
 msgid "Other Episodes"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/format.rs:194
+#: crates/beacon-gtk/src/ui/format.rs:201
 msgid "Today"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/format.rs:195
+#: crates/beacon-gtk/src/ui/format.rs:202
 msgid "Yesterday"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/format.rs:197
+#: crates/beacon-gtk/src/ui/format.rs:204
 msgid "Monday"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/format.rs:198
+#: crates/beacon-gtk/src/ui/format.rs:205
 msgid "Tuesday"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/format.rs:199
+#: crates/beacon-gtk/src/ui/format.rs:206
 msgid "Wednesday"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/format.rs:200
+#: crates/beacon-gtk/src/ui/format.rs:207
 msgid "Thursday"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/format.rs:201
+#: crates/beacon-gtk/src/ui/format.rs:208
 msgid "Friday"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/format.rs:202
+#: crates/beacon-gtk/src/ui/format.rs:209
 msgid "Saturday"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/format.rs:203
+#: crates/beacon-gtk/src/ui/format.rs:210
 msgid "Sunday"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/format.rs:205
+#: crates/beacon-gtk/src/ui/format.rs:212
 msgid "Last Week"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/format.rs:206
+#: crates/beacon-gtk/src/ui/format.rs:213
 msgid "Earlier in the Month"
 msgstr ""
 
 #: crates/beacon-gtk/src/ui/labels.rs:11
-#: crates/beacon-gtk/src/ui/search_view.rs:126
-#: crates/beacon-gtk/src/ui/shows_grid.rs:116
+#: crates/beacon-gtk/src/ui/sections/search_view.rs:125
+#: crates/beacon-gtk/src/ui/sections/shows_grid.rs:116
 msgid "Shows"
 msgstr ""
 
 #: crates/beacon-gtk/src/ui/labels.rs:12
-#: crates/beacon-gtk/src/ui/widgets/episode_row/mod.rs:509
+#: crates/beacon-gtk/src/ui/widgets/episode_row/mod.rs:508
 msgid "New"
-msgstr ""
-
-#. Translators: how a screen reader names the Queue section's list.
-#: crates/beacon-gtk/src/ui/labels.rs:13
-#: crates/beacon-gtk/src/ui/queue_view.rs:88
-msgid "Queue"
 msgstr ""
 
 #: crates/beacon-gtk/src/ui/labels.rs:14
@@ -1048,116 +993,6 @@ msgstr ""
 
 #: crates/beacon-gtk/src/ui/labels.rs:15
 msgid "Downloaded"
-msgstr ""
-
-#. Translators: how a screen reader names the New section's list.
-#: crates/beacon-gtk/src/ui/new_view.rs:91
-msgid "New Episodes"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/new_view.rs:124
-msgid "No Episodes"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/new_view.rs:125
-msgid "Subscribe to a podcast to see its episodes here"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/new_view.rs:129
-msgid "No Unplayed Episodes"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/new_view.rs:130
-msgid "You are all caught up"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/new_view.rs:134
-msgid "No Matching Episodes"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/new_view.rs:135
-msgid "No recent episodes match these filters"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/new_view.rs:139
-msgid "No Recent Episodes"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/new_view.rs:140
-msgid "Episodes from the last month appear here"
-msgstr ""
-
-#. Translators: a section title in the Sort and Filter menu.
-#: crates/beacon-gtk/src/ui/page_filters.rs:47
-msgid "Order"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/page_filters.rs:49
-msgid "_Newest First"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/page_filters.rs:50
-msgid "_Oldest First"
-msgstr ""
-
-#. Translators: a section title in the Sort and Filter menu, over
-#. All, Played and Unplayed.
-#: crates/beacon-gtk/src/ui/page_filters.rs:57
-msgid "Progress"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/page_filters.rs:59
-msgid "_All"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/page_filters.rs:60
-msgid "_Played"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/page_filters.rs:61
-msgid "_Unplayed"
-msgstr ""
-
-#. Translators: all episodes, whether downloaded or not.
-#: crates/beacon-gtk/src/ui/page_filters.rs:71
-msgid "A_ll"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/page_filters.rs:72
-msgid "_Downloaded"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/page_filters.rs:73
-msgid "No_t Downloaded"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/page_filters.rs:94
-msgid "_Reset Sort and Filters"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/page_filters.rs:121
-#: crates/beacon-gtk/src/ui/page_filters.rs:124
-msgid "Sort and Filter"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/page_filters.rs:188
-msgid "Filters are on"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/play_button.rs:52
-msgid "Pause"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/play_button.rs:54
-#: crates/beacon-gtk/src/ui/player_bar/build.rs:90
-#: crates/beacon-gtk/src/ui/player_bar/compact.rs:73
-#: crates/beacon-gtk/src/ui/widgets/episode_row/mod.rs:271
-#: crates/beacon-gtk/src/ui/widgets/episode_row/mod.rs:275
-msgid "Play"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/play_button.rs:96
-msgid "Loading"
 msgstr ""
 
 #: crates/beacon-gtk/src/ui/player_bar/build.rs:29
@@ -1177,6 +1012,14 @@ msgstr ""
 
 #: crates/beacon-gtk/src/ui/player_bar/build.rs:84
 msgid "Back 10 Seconds"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/player_bar/build.rs:90
+#: crates/beacon-gtk/src/ui/player_bar/compact.rs:73
+#: crates/beacon-gtk/src/ui/widgets/episode_row/mod.rs:271
+#: crates/beacon-gtk/src/ui/widgets/episode_row/mod.rs:275
+#: crates/beacon-gtk/src/ui/widgets/play_button.rs:54
+msgid "Play"
 msgstr ""
 
 #: crates/beacon-gtk/src/ui/player_bar/build.rs:95
@@ -1221,12 +1064,12 @@ msgstr ""
 msgid "Volume"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/player_bar/chapters.rs:116
+#: crates/beacon-gtk/src/ui/player_bar/chapters.rs:115
 msgid "No Chapters"
 msgstr ""
 
 #: crates/beacon-gtk/src/ui/player_bar/compact.rs:43
-#: crates/beacon-gtk/src/ui/queue_view.rs:138
+#: crates/beacon-gtk/src/ui/sections/queue.rs:44
 msgid "Now Playing"
 msgstr ""
 
@@ -1253,106 +1096,126 @@ msgstr ""
 msgid "{elapsed} of {total}"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/queue_view.rs:91
+#: crates/beacon-gtk/src/ui/sections/episodes.rs:31
+msgid "No Downloads"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/sections/episodes.rs:32
+msgid "Download an episode to listen offline"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/sections/episodes.rs:35
+msgid "No Favorites"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/sections/episodes.rs:36
+msgid "Mark an episode as a favorite to find it here"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/sections/episodes.rs:52
+#, rust-format
+msgid "{n} Favorite"
+msgid_plural "{n} Favorites"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/beacon-gtk/src/ui/sections/new.rs:52
+msgid "No Episodes"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/sections/new.rs:53
+msgid "Subscribe to a podcast to see its episodes here"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/sections/new.rs:57
+msgid "No Unplayed Episodes"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/sections/new.rs:58
+msgid "You are all caught up"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/sections/new.rs:62
+msgid "No Matching Episodes"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/sections/new.rs:63
+msgid "No recent episodes match these filters"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/sections/new.rs:67
+msgid "No Recent Episodes"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/sections/new.rs:68
+msgid "Episodes from the last month appear here"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/sections/queue.rs:30
 msgid "Queue Is Empty"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/queue_view.rs:92
+#: crates/beacon-gtk/src/ui/sections/queue.rs:31
 msgid "Add episodes to the queue to play them next"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/queue_view.rs:145
+#: crates/beacon-gtk/src/ui/sections/queue.rs:51
 #, rust-format
 msgid "Next from {list}"
 msgstr ""
 
 #. Translators: how a screen reader names the queued
 #. episodes' card in the Queue.
-#: crates/beacon-gtk/src/ui/queue_view.rs:165
-#: crates/beacon-gtk/src/ui/queue_view.rs:183
+#: crates/beacon-gtk/src/ui/sections/queue.rs:71
+#: crates/beacon-gtk/src/ui/sections/queue.rs:86
 msgid "Next in Queue"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/search_view.rs:165
+#: crates/beacon-gtk/src/ui/sections/search_view.rs:164
 msgid "_Search Online"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/search_view.rs:181
+#: crates/beacon-gtk/src/ui/sections/search_view.rs:180
 msgid "No Results Found"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/search_view.rs:213
+#: crates/beacon-gtk/src/ui/sections/search_view.rs:212
 #, rust-format
 msgid "{n} Show"
 msgid_plural "{n} Shows"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/beacon-gtk/src/ui/search_view.rs:220
+#: crates/beacon-gtk/src/ui/sections/search_view.rs:219
 msgid "Try a different search term, or look for new podcasts online"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/search_view.rs:222
+#: crates/beacon-gtk/src/ui/sections/search_view.rs:221
 msgid "Try a different search term"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/selection_bar.rs:68
-#: crates/beacon-gtk/src/ui/widgets/episode_row/selecting.rs:22
-#: crates/beacon-gtk/src/ui/widgets/episode_row/selecting.rs:25
-msgid "Select"
+#: crates/beacon-gtk/src/ui/sections/shows_grid.rs:96
+msgid "No Podcasts"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/selection_bar.rs:121
-msgid "Remove From Queue"
+#: crates/beacon-gtk/src/ui/sections/shows_grid.rs:98
+msgid "Add a podcast by searching for it or pasting its feed address"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/selection_bar.rs:126
-msgid "Add to Queue"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/selection_bar.rs:133
-msgid "Remove From Favorites"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/selection_bar.rs:138
-msgid "Add to Favorites"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/selection_bar.rs:145
-msgid "Mark as Unplayed"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/selection_bar.rs:150
-msgid "Mark as Played"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/selection_bar.rs:243
-msgid "Download"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/selection_bar.rs:251
-#: crates/beacon-gtk/src/ui/selection_bar.rs:255
-msgid "Selection Actions"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/selection_bar.rs:287
-msgid "No Episodes Selected"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/selection_bar.rs:289
+#. Translators: how a screen reader names a show tile.
+#: crates/beacon-gtk/src/ui/sections/shows_grid.rs:223
 #, rust-format
-msgid "{n} Selected"
-msgid_plural "{n} Selected"
-msgstr[0] ""
-msgstr[1] ""
-
-#: crates/beacon-gtk/src/ui/show_hero.rs:111
-msgid "Read More"
+msgid "{title} by {author}"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/show_hero.rs:126
-#: crates/beacon-gtk/src/ui/show_page/preview.rs:47
-msgid "_Subscribe"
+#. Translators: a show tile with new episodes, for screen readers.
+#: crates/beacon-gtk/src/ui/sections/shows_grid.rs:230
+#, rust-format
+msgid "{show}, {count} new"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/sections/shows_grid.rs:252
+msgid "Find a show or paste a feed"
 msgstr ""
 
 #: crates/beacon-gtk/src/ui/show_page/build.rs:33
@@ -1361,6 +1224,15 @@ msgstr ""
 
 #: crates/beacon-gtk/src/ui/show_page/build.rs:73
 msgid "Episodes"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/show_page/hero.rs:111
+msgid "Read More"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/show_page/hero.rs:126
+#: crates/beacon-gtk/src/ui/show_page/preview.rs:47
+msgid "_Subscribe"
 msgstr ""
 
 #: crates/beacon-gtk/src/ui/show_page/menu.rs:14
@@ -1408,32 +1280,8 @@ msgstr ""
 msgid "Subscribing…"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/show_search.rs:30
+#: crates/beacon-gtk/src/ui/show_page/search.rs:29
 msgid "Search This Show"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/shows_grid.rs:96
-msgid "No Podcasts"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/shows_grid.rs:98
-msgid "Add a podcast by searching for it or pasting its feed address"
-msgstr ""
-
-#. Translators: how a screen reader names a show tile.
-#: crates/beacon-gtk/src/ui/shows_grid.rs:223
-#, rust-format
-msgid "{title} by {author}"
-msgstr ""
-
-#. Translators: a show tile with new episodes, for screen readers.
-#: crates/beacon-gtk/src/ui/shows_grid.rs:230
-#, rust-format
-msgid "{show}, {count} new"
-msgstr ""
-
-#: crates/beacon-gtk/src/ui/shows_grid.rs:252
-msgid "Find a show or paste a feed"
 msgstr ""
 
 #: crates/beacon-gtk/src/ui/sidebar.rs:96
@@ -1441,28 +1289,37 @@ msgstr ""
 msgid "Main Menu"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/sidebar.rs:176
+#: crates/beacon-gtk/src/ui/sidebar.rs:174
 msgid "_Refresh Feeds"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/sidebar.rs:177
+#: crates/beacon-gtk/src/ui/sidebar.rs:175
 msgid "_Import Subscriptions…"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/sidebar.rs:178
+#: crates/beacon-gtk/src/ui/sidebar.rs:176
 msgid "_Export Subscriptions…"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/sidebar.rs:181
+#: crates/beacon-gtk/src/ui/sidebar.rs:179
 msgid "_Preferences"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/sidebar.rs:182
+#: crates/beacon-gtk/src/ui/sidebar.rs:180
 msgid "_Keyboard Shortcuts"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/sidebar.rs:183
+#: crates/beacon-gtk/src/ui/sidebar.rs:181
 msgid "_About Beacon"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/chapter_list.rs:45
+#, rust-format
+msgid "{time}, {title}"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/chapter_list.rs:59
+msgid "Playing now"
 msgstr ""
 
 #: crates/beacon-gtk/src/ui/widgets/episode_row/downloading.rs:29
@@ -1485,13 +1342,151 @@ msgstr ""
 msgid "Move Do_wn"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/widgets/episode_row/mod.rs:512
+#: crates/beacon-gtk/src/ui/widgets/episode_row/mod.rs:511
 msgid "Played"
 msgstr ""
 
-#: crates/beacon-gtk/src/ui/widgets/episode_row/mod.rs:515
+#: crates/beacon-gtk/src/ui/widgets/episode_row/mod.rs:514
 msgid "Favorite"
 msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/episode_row/selecting.rs:22
+#: crates/beacon-gtk/src/ui/widgets/episode_row/selecting.rs:25
+#: crates/beacon-gtk/src/ui/widgets/selection_bar.rs:68
+msgid "Select"
+msgstr ""
+
+#. Translators: how a screen reader names the list of podcasts to
+#. import or export.
+#: crates/beacon-gtk/src/ui/widgets/feed_picker.rs:121
+msgid "Podcasts"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/feed_picker.rs:188
+#, rust-format
+msgid "{n} Podcast"
+msgid_plural "{n} Podcasts"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/beacon-gtk/src/ui/widgets/feed_picker.rs:270
+#: crates/beacon-gtk/src/ui/widgets/selection_bar.rs:207
+msgid "Select _All"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/feed_picker.rs:272
+#: crates/beacon-gtk/src/ui/widgets/selection_bar.rs:210
+msgid "Select _None"
+msgstr ""
+
+#. Translators: a section title in the Sort and Filter menu.
+#: crates/beacon-gtk/src/ui/widgets/page_filters.rs:47
+msgid "Order"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/page_filters.rs:49
+msgid "_Newest First"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/page_filters.rs:50
+msgid "_Oldest First"
+msgstr ""
+
+#. Translators: a section title in the Sort and Filter menu, over
+#. All, Played and Unplayed.
+#: crates/beacon-gtk/src/ui/widgets/page_filters.rs:57
+msgid "Progress"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/page_filters.rs:59
+msgid "_All"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/page_filters.rs:60
+msgid "_Played"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/page_filters.rs:61
+msgid "_Unplayed"
+msgstr ""
+
+#. Translators: all episodes, whether downloaded or not.
+#: crates/beacon-gtk/src/ui/widgets/page_filters.rs:71
+msgid "A_ll"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/page_filters.rs:72
+msgid "_Downloaded"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/page_filters.rs:74
+msgid "No_t Downloaded"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/page_filters.rs:97
+msgid "_Reset Sort and Filters"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/page_filters.rs:124
+#: crates/beacon-gtk/src/ui/widgets/page_filters.rs:127
+msgid "Sort and Filter"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/page_filters.rs:191
+msgid "Filters are on"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/play_button.rs:52
+msgid "Pause"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/play_button.rs:96
+msgid "Loading"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/selection_bar.rs:121
+msgid "Remove From Queue"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/selection_bar.rs:126
+msgid "Add to Queue"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/selection_bar.rs:133
+msgid "Remove From Favorites"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/selection_bar.rs:138
+msgid "Add to Favorites"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/selection_bar.rs:145
+msgid "Mark as Unplayed"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/selection_bar.rs:150
+msgid "Mark as Played"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/selection_bar.rs:243
+msgid "Download"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/selection_bar.rs:251
+#: crates/beacon-gtk/src/ui/widgets/selection_bar.rs:255
+msgid "Selection Actions"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/selection_bar.rs:287
+msgid "No Episodes Selected"
+msgstr ""
+
+#: crates/beacon-gtk/src/ui/widgets/selection_bar.rs:289
+#, rust-format
+msgid "{n} Selected"
+msgid_plural "{n} Selected"
+msgstr[0] ""
+msgstr[1] ""
 
 #: data/com.theoforger.Beacon.desktop.in:5
 #: data/com.theoforger.Beacon.metainfo.xml.in:9

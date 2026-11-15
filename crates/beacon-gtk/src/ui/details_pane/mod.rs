@@ -4,8 +4,7 @@
 //! show, title, the long subtitle, then Play, Pause or Resume in the accent
 //! colour with More Options beside it, About This Episode and the chapters.
 //! More Options holds the episode's other actions (queue, download,
-//! favourite, played, Reset Progress), as a row's menu does (changed
-//! 2026-11-08 from four icon toggles beside Play). The current
+//! favourite, played, Reset Progress), as a row's menu does. The current
 //! chapter is grey with its time in the accent colour; choosing one plays
 //! from it.
 //!
@@ -23,13 +22,13 @@ use gettextrs::gettext;
 use gtk::glib;
 
 use crate::player::PlaybackState;
-use crate::ui::chapter_list;
-use crate::ui::covers::Cover;
 use crate::ui::episode_actions;
 use crate::ui::format;
 use crate::ui::messages::{Inbox, Output, ViewSender};
 use crate::ui::models::{EpisodeItem, RowAction};
-use crate::ui::play_button;
+use crate::ui::widgets::chapter_list;
+use crate::ui::widgets::covers::Cover;
+use crate::ui::widgets::play_button;
 
 mod build;
 

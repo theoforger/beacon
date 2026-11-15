@@ -13,15 +13,16 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use adw::prelude::*;
-use beacon_core::DownloadError;
 use beacon_core::model::EpisodeId;
 use beacon_core::services::cleanup::CleanupPolicy;
 use beacon_core::services::downloads::Progress;
+use beacon_core::{DownloadError, StoreError};
 use gettextrs::{gettext, ngettext};
 use gtk::{gio, glib};
 
 use super::library::Parts;
 use super::{App, AppCommand, AppMsg, toast};
+use crate::ui::dialogs::{confirm, preferences};
 use crate::ui::models::EpisodeItem;
 use crate::ui::{downloads, errors};
 
@@ -70,12 +71,7 @@ impl App {
         } else if item.episode.state.download_path.is_some() {
             // Asked first, as Delete All Downloads is: the HIG's Dialogs
             // page wants a confirmation or an undo for what destroys.
-            if let Some(root) = self
-                .widgets
-                .toasts
-                .root()
-                .and_downcast::<adw::ApplicationWindow>()
-            {
+            if let Some(root) = self.window() {
                 self.confirm_delete_downloads(vec![id], false, &root);
             }
         } else {
@@ -117,10 +113,7 @@ impl App {
         publish(&self.downloads);
         // The details pane's menu is built when it shows an episode: build
         // it again, so it offers Cancel Download.
-        self.reload(Parts {
-            details: true,
-            ..Parts::NONE
-        });
+        self.reload(Parts::DETAILS);
         if was_idle && !self.downloads.borrow().is_empty() {
             // Until the last finishes.
             let active = self.downloads.clone();
@@ -161,36 +154,28 @@ impl App {
             return;
         }
         let count = ids.len();
-        let dialog = adw::AlertDialog::new(
-            Some(
-                &ngettext(
-                    "Download {n} Episode?",
-                    "Download {n} Episodes?",
-                    count as u32,
-                )
-                .replace("{n}", &count.to_string()),
-            ),
-            Some(&gettext(
-                "Downloaded episodes take up space on this device until they are deleted",
-            )),
-        );
-        dialog.add_response("cancel", &gettext("_Cancel"));
-        dialog.add_response("download", &gettext("_Download"));
-        dialog.set_response_appearance("download", adw::ResponseAppearance::Suggested);
-        dialog.set_default_response(Some("download"));
-        dialog.set_close_response("cancel");
+        let heading = ngettext(
+            "Download {n} Episode?",
+            "Download {n} Episodes?",
+            count as u32,
+        )
+        .replace("{n}", &count.to_string());
         let input = self.sender.clone();
-        dialog.connect_response(Some("download"), move |_, _| {
-            input.input(AppMsg::Download(ids.clone()));
-        });
-        dialog.present(Some(root));
+        confirm::dialog(
+            &heading,
+            &gettext("Downloaded episodes take up space on this device until they are deleted"),
+            &gettext("_Download"),
+            adw::ResponseAppearance::Suggested,
+            move || input.input(AppMsg::Download(ids.clone())),
+        )
+        .present(Some(root));
     }
 
     /// Preferences. Closing it looks for old downloads at once, so a
     /// change shows without waiting a day.
     pub(super) fn open_preferences(&mut self, root: &adw::ApplicationWindow) {
         let sync = self.sync_page();
-        let dialog = crate::ui::dialogs::preferences::dialog(&self.settings, &sync);
+        let dialog = preferences::dialog(&self.settings, &sync);
         let sender = self.sender.clone();
         dialog.connect_closed(move |_| sender.input(AppMsg::CleanDownloads));
         dialog.present(Some(root));
@@ -213,12 +198,12 @@ impl App {
         let Some(library) = self.library.clone().filter(|_| policy.enabled) else {
             return;
         };
-        let keep: Vec<EpisodeId> = self.now_playing.iter().map(|now| now.id).collect();
+        let keep: Vec<EpisodeId> = self.playing_id().into_iter().collect();
         self.sender
             .spawn_blocking(move || AppCommand::Cleaned(library.clean_downloads(policy, &keep)));
     }
 
-    pub(super) fn cleaned(&mut self, result: Result<usize, beacon_core::StoreError>) {
+    pub(super) fn cleaned(&mut self, result: Result<usize, StoreError>) {
         match result {
             Ok(0) => {}
             Ok(count) => {

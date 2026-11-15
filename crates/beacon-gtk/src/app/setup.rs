@@ -3,6 +3,7 @@
 //! Building the window: the three columns, the views wired to the window,
 //! the window's actions, the library and the player.
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -14,7 +15,8 @@ use gtk::{gio, glib};
 
 use super::sender::AppSender;
 use super::{
-    App, AppMsg, AppWidgets, DETAILS_WIDTH, controls, library, media, playback, sync, toast, window,
+    App, AppMsg, AppWidgets, DETAILS_WIDTH, controls, directory, library, media, opml, playback,
+    sync, toast, window,
 };
 use crate::config::APP_ID;
 use crate::navigation::Location;
@@ -95,10 +97,10 @@ impl App {
             bar,
             sleep: controls::Sleep::default(),
             downloads: Rc::default(),
-            directory: super::directory::Directory::new(),
+            directory: directory::Directory::new(),
             search: None,
             show_search: None,
-            opml: Default::default(),
+            opml: opml::Opml::default(),
             export: export_action,
         };
 
@@ -143,7 +145,7 @@ impl App {
         let library = model.library.clone();
         let last_position = model.last_position.clone();
         let sync_on_close = model.sync.on_close();
-        let closing = std::rc::Rc::new(std::cell::Cell::new(false));
+        let closing = Rc::new(Cell::new(false));
         let s = sender.clone();
         root.connect_close_request(move |window| {
             if closing.get() {
@@ -185,7 +187,7 @@ impl App {
     }
 }
 
-/// The window's actions: About, Preferences, Search, Back, Refresh Feeds
+/// The window's actions: About, Preferences, Search, Back, Refresh Feeds,
 /// the details pane, and Import and Export Subscriptions. Returns Refresh
 /// Feeds, Import and Export, which are unavailable without a library (and
 /// Export without shows).
@@ -218,15 +220,15 @@ fn add_actions(
     let s = sender.clone();
     refresh.connect_activate(move |_, _| s.input(AppMsg::Refresh));
     root.add_action(&refresh);
-    let opml = |name: &str, message: fn() -> super::opml::OpmlMsg| {
+    let opml = |name: &str, message: fn() -> opml::OpmlMsg| {
         let action = gio::SimpleAction::new(name, None);
         let s = sender.clone();
         action.connect_activate(move |_, _| s.input(AppMsg::Opml(message())));
         root.add_action(&action);
         action
     };
-    let import = opml("import", || super::opml::OpmlMsg::Import);
-    let export = opml("export", || super::opml::OpmlMsg::Export);
+    let import = opml("import", || opml::OpmlMsg::Import);
+    let export = opml("export", || opml::OpmlMsg::Export);
     (refresh, import, export)
 }
 
@@ -269,9 +271,8 @@ fn widgets(
 
 /// The details pane beside the rest, closed at first. Pinned: unpinned,
 /// the split view shows its sidebar whenever it stops being collapsed, so
-/// widening the window always opened the pane (found by the user
-/// 2026-11-12); the narrow breakpoint hides it itself, and puts back what
-/// it was.
+/// widening the window would always open the pane; the narrow breakpoint
+/// hides it itself, and puts back what it was.
 pub(crate) fn details_split(
     content: &impl IsA<gtk::Widget>,
     details: &impl IsA<gtk::Widget>,

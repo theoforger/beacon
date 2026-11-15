@@ -15,10 +15,12 @@ use beacon_core::sync::keyring;
 use beacon_core::sync::nextcloud::{self, BrowserLogin, Credentials, NextcloudBackend};
 use gettextrs::gettext;
 use gtk::gio;
+use url::Url;
 
 use super::{LoggingIn, POLL_EVERY, SyncCommand, SyncMsg, command};
 use crate::app::library::Parts;
 use crate::app::{App, AppMsg};
+use crate::ui::dialogs::confirm;
 use crate::ui::dialogs::sync_page::SyncPageOutput;
 
 impl App {
@@ -72,7 +74,7 @@ impl App {
         }
     }
 
-    fn parse_server(&self, server: &str) -> Option<url::Url> {
+    fn parse_server(&self, server: &str) -> Option<Url> {
         match nextcloud::server_url(server) {
             Ok(url) => Some(url),
             Err(err) => {
@@ -103,11 +105,7 @@ impl App {
                 return;
             }
         };
-        let window = self
-            .widgets
-            .toasts
-            .root()
-            .and_then(|root| root.downcast::<gtk::Window>().ok());
+        let window = self.window();
         let sender = self.sender.clone();
         gtk::UriLauncher::new(login.login.as_str()).launch(
             window.as_ref(),
@@ -189,21 +187,14 @@ impl App {
     /// Ask before dropping changes not yet synced, as Unsubscribe asks:
     /// Cancel or Escape keeps the account.
     pub(super) fn confirm_log_out(&self) {
-        let dialog = adw::AlertDialog::new(
-            Some(&gettext("Log Out?")),
-            Some(&gettext(
-                "Changes made since the last sync will not reach the server",
-            )),
-        );
-        dialog.add_response("cancel", &gettext("_Cancel"));
-        dialog.add_response("log-out", &gettext("_Log Out"));
-        dialog.set_response_appearance("log-out", adw::ResponseAppearance::Destructive);
-        // No default: the HIG keeps Return off destructive buttons.
-        dialog.set_close_response("cancel");
         let input = self.sender.clone();
-        dialog.connect_response(Some("log-out"), move |_, _| {
-            input.input(AppMsg::Sync(SyncMsg::ConfirmLogOut));
-        });
+        let dialog = confirm::dialog(
+            &gettext("Log Out?"),
+            &gettext("Changes made since the last sync will not reach the server"),
+            &gettext("_Log Out"),
+            adw::ResponseAppearance::Destructive,
+            move || input.input(AppMsg::Sync(SyncMsg::ConfirmLogOut)),
+        );
         // Over Preferences, where Log Out was pressed.
         let page = self.sync.page.upgrade().filter(|page| page.is_mapped());
         dialog.present(page.as_ref());

@@ -26,23 +26,22 @@ impl FeedClient {
     }
 
     pub async fn fetch(&self, url: &Url) -> Result<ParsedFeed, FeedError> {
-        let response = self.http.get(url.clone()).send().await?;
-        let status = response.status();
-        if !status.is_success() {
-            return Err(FeedError::Status(status.as_u16()));
-        }
-        let body = response.bytes().await?;
-        parse_feed(&body)
+        parse_feed(&self.get(url).await?)
     }
 
     /// Fetch and parse an episode's Podcasting 2.0 JSON chapters.
     pub async fn fetch_chapters(&self, url: &Url) -> Result<Vec<Chapter>, FeedError> {
+        chapters::parse(&self.get(url).await?)
+    }
+
+    /// The body at `url`, when the server answers with success.
+    async fn get(&self, url: &Url) -> Result<Vec<u8>, FeedError> {
         let response = self.http.get(url.clone()).send().await?;
         let status = response.status();
         if !status.is_success() {
             return Err(FeedError::Status(status.as_u16()));
         }
-        chapters::parse(&response.bytes().await?)
+        Ok(response.bytes().await?.to_vec())
     }
 }
 

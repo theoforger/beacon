@@ -15,7 +15,7 @@ use adw::subclass::prelude::*;
 use gettextrs::{gettext, ngettext};
 use gtk::glib;
 
-use crate::ui::covers::Cover;
+use super::covers::Cover;
 use crate::ui::messages::Output;
 
 /// GNOME Podcasts' small list cover.

@@ -23,6 +23,9 @@ use beacon_core::sync::nextcloud::{BrowserLogin, Credentials, NextcloudBackend};
 use beacon_core::sync::service::{SyncService, SyncSummary};
 use gtk::glib;
 
+mod login;
+mod triggers;
+
 use super::library::Parts;
 use super::{App, AppCommand, AppMsg, toast};
 use crate::ui::dialogs::sync_page::{SyncPage, SyncPageInput, SyncPageOutput, SyncView};
@@ -36,9 +39,6 @@ pub(super) const AFTER_PAUSE: Duration = Duration::from_secs(30);
 pub(super) const AFTER_SUBSCRIBING: Duration = Duration::from_secs(1);
 /// How long closing the window waits for its last sync.
 const ON_CLOSE: Duration = Duration::from_secs(5);
-mod login;
-mod triggers;
-
 /// How often a browser login asks whether it was approved.
 const POLL_EVERY: Duration = Duration::from_secs(3);
 
@@ -62,7 +62,6 @@ type LoadedAccount =
 
 #[derive(Debug)]
 pub enum SyncCommand {
-    /// The account and its app password, read at launch.
     /// The account and its app password, read at launch. The account
     /// stands even when the keyring cannot be read.
     Loaded(LoadedAccount),
@@ -374,12 +373,7 @@ impl App {
                 }
             }
             SyncCommand::Closed => {
-                if let Some(window) = self
-                    .widgets
-                    .toasts
-                    .root()
-                    .and_then(|root| root.downcast::<gtk::Window>().ok())
-                {
+                if let Some(window) = self.window() {
                     window.close();
                 }
             }

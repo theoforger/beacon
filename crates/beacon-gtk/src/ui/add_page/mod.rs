@@ -3,7 +3,7 @@
 //! The Add page, pushed over the current section (`docs/specs/
 //! add-and-itunes.md`). One rounded search field with a Search button, as
 //! in GNOME Podcasts: words search Apple's directory only on Enter or
-//! Search, never while typing (asked by the user 2026-11-12); a feed
+//! Search, never while typing; a feed
 //! address shows an RSS Feed row with Add Feed as it is typed; an Apple
 //! Podcasts link finds its show, on Enter or Search too. Results are a boxed list, as in GNOME Podcasts; each
 //! opens a preview of the show.
@@ -18,12 +18,13 @@ use gettextrs::gettext;
 use gtk::glib;
 use url::Url;
 
-use crate::ui::covers::Cover;
-use crate::ui::directory_row::{self, DirectoryItem};
+use self::directory_row::DirectoryItem;
 use crate::ui::errors;
 use crate::ui::messages::Output;
+use crate::ui::widgets::covers::Cover;
 
 mod build;
+pub mod directory_row;
 mod typed;
 pub use typed::{Typed, classify, request_key};
 

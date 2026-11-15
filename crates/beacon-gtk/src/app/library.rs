@@ -15,17 +15,17 @@ use beacon_core::store::Store;
 use chrono::{DateTime, Utc};
 use gettextrs::gettext;
 
+use super::loaders::queue::{self, Lists};
+use super::loaders::{self, search};
 use super::{App, AppCommand, toast};
 use crate::navigation::Location;
 use crate::ui::content::ContentInput;
 use crate::ui::details_pane::DetailsPaneInput;
 use crate::ui::errors;
-use crate::ui::models::{self, EpisodeItem, ShowCard, ShowPageData};
-use crate::ui::page_filters;
+use crate::ui::models::{EpisodeItem, QueueData, SearchResults, ShowCard, ShowPageData};
 use crate::ui::player_bar::PlayerBarInput;
-use crate::ui::queue_data::{self, Lists, QueueData};
-use crate::ui::search_data::{self, SearchResults};
 use crate::ui::sidebar::{Counts, SidebarInput};
+use crate::ui::widgets::page_filters;
 
 /// Where New's filter menu choices are remembered, by menu group.
 pub(super) const NEW_KEYS: [(&str, &str); 3] = [
@@ -97,6 +97,10 @@ impl Parts {
         page: true,
         ..Parts::NONE
     };
+    pub(super) const DETAILS: Parts = Parts {
+        details: true,
+        ..Parts::NONE
+    };
     pub(super) const SEARCH: Parts = Parts {
         search: true,
         ..Parts::NONE
@@ -151,21 +155,21 @@ pub struct Loaded {
 fn load(store: &Store, parts: Parts, context: &Context) -> Result<Loaded, StoreError> {
     let mut loaded = Loaded::default();
     if parts.shows {
-        loaded.cards = Some(models::show_cards(store)?);
+        loaded.cards = Some(loaders::show_cards(store)?);
     }
     if parts.new {
-        let items = models::new_items(store, context.now, context.new_prefs)?;
+        let items = loaders::new_items(store, context.now, context.new_prefs)?;
         loaded.new = Some((items, context.new_prefs));
     }
     if parts.page {
         loaded.page = Some(match context.page {
-            Some(id) => models::show_page(store, id, context.show_search.as_deref())?,
+            Some(id) => loaders::show_page(store, id, context.show_search.as_deref())?,
             None => None,
         });
     }
     if parts.details {
         loaded.details = Some(match context.details {
-            Some(id) => models::episode_item(store, id)?,
+            Some(id) => loaders::episode_item(store, id)?,
             None => None,
         });
     }
@@ -173,31 +177,36 @@ fn load(store: &Store, parts: Parts, context: &Context) -> Result<Loaded, StoreE
         loaded.counts = Some(store.counts()?);
     }
     if parts.favorites {
-        loaded.favorites = Some(models::favorite_items(store)?);
+        loaded.favorites = Some(loaders::favorite_items(store)?);
     }
     if parts.downloaded {
-        loaded.downloaded = Some(models::downloaded_items(store)?);
+        loaded.downloaded = Some(loaders::downloaded_items(store)?);
     }
     if parts.search
         && let Some((query, section)) = &context.search
     {
         let episodes = section_episodes(store, *section, context)?;
-        loaded.search = Some(search_data::search(store, query, *section, episodes)?);
+        loaded.search = Some(search::search(store, query, *section, episodes)?);
     }
     if parts.queue {
-        let lists = Lists {
-            now: context.now,
-            new_prefs: context.new_prefs,
-        };
-        loaded.queue = Some(queue_data::queue_data(
-            store,
-            context.playing,
-            context.playing.or(context.after),
-            context.source,
-            lists,
-        )?);
+        loaded.queue = Some(queue(store, context)?);
     }
     Ok(loaded)
+}
+
+/// The Queue view's lists as `context` has them.
+fn queue(store: &Store, context: &Context) -> Result<QueueData, StoreError> {
+    let lists = Lists {
+        now: context.now,
+        new_prefs: context.new_prefs,
+    };
+    queue::queue_data(
+        store,
+        context.playing,
+        context.playing.or(context.after),
+        context.source,
+        lists,
+    )
 }
 
 /// A section's episodes, in the order its view shows them, for its search.
@@ -208,24 +217,14 @@ fn section_episodes(
 ) -> Result<Vec<EpisodeItem>, StoreError> {
     Ok(match section {
         Location::Shows => Vec::new(),
-        Location::New => models::new_items(store, context.now, context.new_prefs)?
+        Location::New => loaders::new_items(store, context.now, context.new_prefs)?
             .into_iter()
             .map(|(_, item)| item)
             .collect(),
-        Location::Favorites => models::favorite_items(store)?,
-        Location::Downloaded => models::downloaded_items(store)?,
+        Location::Favorites => loaders::favorite_items(store)?,
+        Location::Downloaded => loaders::downloaded_items(store)?,
         Location::Queue => {
-            let lists = Lists {
-                now: context.now,
-                new_prefs: context.new_prefs,
-            };
-            let queue = queue_data::queue_data(
-                store,
-                context.playing,
-                context.playing.or(context.after),
-                context.source,
-                lists,
-            )?;
+            let queue = queue(store, context)?;
             queue
                 .now_playing
                 .into_iter()
@@ -237,13 +236,18 @@ fn section_episodes(
 }
 
 impl App {
+    /// The library's time now, when there is a library.
+    pub(super) fn now(&self) -> Option<DateTime<Utc>> {
+        self.library.as_ref().map(|library| library.now())
+    }
+
     fn context(&self) -> Option<Context> {
         Some(Context {
-            now: self.library.as_ref()?.now(),
+            now: self.now()?,
             new_prefs: self.new_prefs(),
             page: self.last_show,
             details: self.details_episode.map(|(episode, _)| episode),
-            playing: self.now_playing.as_ref().map(|now| now.id),
+            playing: self.playing_id(),
             after: self.after,
             source: self.source,
             search: self.search.clone(),
@@ -254,7 +258,7 @@ impl App {
     /// Where a list's order comes from when it is read again.
     pub(super) fn lists(&self) -> Option<Lists> {
         Some(Lists {
-            now: self.library.as_ref()?.now(),
+            now: self.now()?,
             new_prefs: self.new_prefs(),
         })
     }

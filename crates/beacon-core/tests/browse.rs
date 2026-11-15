@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! M3 scenarios on the data side: subscribe, see the episodes grouped as a
+//! Browsing on the data side: subscribe, see the episodes grouped as a
 //! podcast page shows them, use the All and Unplayed filter, and the played,
 //! seen, favourite and queue rules behind the row menu.
 
@@ -101,7 +101,7 @@ async fn a_podcast_page_groups_seasons_and_filters_unplayed() {
             .filter(|e| EpisodeFilter::Played.accepts(e))
             .count();
         assert_eq!(played, 1);
-        // Nothing is downloaded yet (downloads arrive in M5).
+        // Nothing is downloaded yet.
         assert!(store.episodes(show).unwrap().iter().all(|e| {
             DownloadFilter::NotDownloaded.accepts(e) && !DownloadFilter::Downloaded.accepts(e)
         }));
@@ -337,7 +337,7 @@ async fn show_prefs_survive_a_restart() {
     assert_eq!(Store::open(&db).unwrap().show_prefs(show).unwrap(), prefs);
 }
 
-/// M4, selection mode: select several episodes of a podcast page, queue
+/// Selection mode: select several episodes of a podcast page, queue
 /// them, mark them played and favourite them, each in one change; what the
 /// page's toggles then offer is to undo each.
 #[tokio::test]

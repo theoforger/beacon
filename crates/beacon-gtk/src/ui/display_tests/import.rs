@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Import and Export Subscriptions (M8): the dialogs that ask for a file
+//! Import and Export Subscriptions: the dialogs that ask for a file
 //! and list the podcasts to choose, and the import's progress in the
 //! content's thin bar.
 
@@ -13,7 +13,7 @@ use super::{NARROWEST, minimum_width};
 use crate::ui::content::{Content, ContentInput};
 use crate::ui::dialogs::export::{ExportDialog, ExportInput, ExportOutput};
 use crate::ui::dialogs::import::{ImportDialog, ImportInput, ImportOutput};
-use crate::ui::feed_picker::PickItem;
+use crate::ui::widgets::feed_picker::PickItem;
 
 fn item(title: &str, url: &str) -> PickItem {
     PickItem {

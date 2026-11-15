@@ -12,14 +12,14 @@ use adw::subclass::prelude::*;
 use gettextrs::gettext;
 use gtk::{gio, glib};
 
+use super::hero::ShowHero;
+use super::search::ShowSearch;
 use super::{PREVIEW_TAG, PageKind, Parts, SHOW_TAG, ShowPage, ShowPageInput, ShowPageOutput};
-use crate::ui::episode_list::{EpisodeList, Folding};
-use crate::ui::page_filters;
 use crate::ui::selection::Selection;
-use crate::ui::selection_bar;
-use crate::ui::show_hero::ShowHero;
-use crate::ui::show_search::ShowSearch;
+use crate::ui::widgets::episode_list::{EpisodeList, Folding};
 use crate::ui::widgets::episode_row::RowSetup;
+use crate::ui::widgets::page_filters;
+use crate::ui::widgets::selection_bar;
 
 impl ShowPage {
     /// A page of `kind`, with `details_toggle`, its details toggle, which
@@ -97,7 +97,7 @@ impl ShowPage {
             (None, None)
         };
         let title_check =
-            crate::ui::show_title::follow_scroll(&header, list.widget(), hero.title());
+            crate::ui::show_page::title::follow_scroll(&header, list.widget(), hero.title());
 
         let actions = gio::SimpleActionGroup::new();
         let action = |name: &str, message: fn() -> ShowPageInput| {

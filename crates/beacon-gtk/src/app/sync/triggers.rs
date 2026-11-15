@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Syncs nobody asks for while Beacon stays open (asked by the user
-//! 2026-11-12): every 15 minutes, and when the connection comes back after
-//! it was lost, so changes made on other devices arrive without a refresh,
-//! a pause or a restart. Both are quiet when they fail, as every sync not
+//! Syncs nobody asks for while Beacon stays open: every 15 minutes, and
+//! when the connection comes back after it was lost, so changes made on
+//! other devices arrive without a refresh, a pause or a restart. Both are quiet when they fail, as every sync not
 //! asked for is, unless the account needs attention.
 
 use std::time::Duration;

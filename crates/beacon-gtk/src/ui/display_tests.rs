@@ -11,16 +11,16 @@ use std::time::Duration;
 
 use beacon_core::model::{Episode, EpisodeId, EpisodeInfo, EpisodeState, Season, ShowId};
 use chrono::Utc;
-use gtk::{self, gdk, gio, glib, prelude::*};
+use gtk::{gdk, gio, glib, prelude::*};
 
 use crate::ui::dialogs::description::text_height;
-use crate::ui::episode_list::{Entry, EpisodeList};
 use crate::ui::models::{EpisodeItem, SeasonItems, ShowPageData};
-use crate::ui::play_button;
 use crate::ui::player_bar::PlayerBar;
 use crate::ui::selection::Selection;
 use crate::ui::show_page::{PageKind, ShowPage, ShowPageInput};
+use crate::ui::widgets::episode_list::{Entry, EpisodeList};
 use crate::ui::widgets::episode_row::{EpisodeRow, RowSetup};
+use crate::ui::widgets::play_button;
 
 mod import;
 mod search;
@@ -185,7 +185,7 @@ fn long_lists_make_rows_only_for_the_screen() {
     run_until(|| made() > 0);
     let rows = made();
     assert!(
-        rows > 0 && rows < crate::ui::episode_list::KEPT_ROWS,
+        rows > 0 && rows < crate::ui::widgets::episode_list::KEPT_ROWS,
         "{rows} rows made for 2000 episodes"
     );
 
@@ -476,7 +476,7 @@ fn narrow_headers_fit_three_window_buttons() {
     // What the narrow breakpoint hides.
     content.widgets().details_toggle().set_visible(false);
     content.widgets().refresh_holder().set_visible(false);
-    crate::ui::selection_bar::set_narrow(true);
+    crate::ui::widgets::selection_bar::set_narrow(true);
     // The page's breakpoint bin reports less and clips what it holds, so
     // measure the page inside it.
     let page =
@@ -491,14 +491,13 @@ fn narrow_headers_fit_three_window_buttons() {
         // Select is left out, and Ctrl+A still selects.
         let select = content.select_button();
         assert!(!select.is_visible(), "{section:?} leaves Select out");
-        assert!(crate::ui::selection_bar::takes_shortcut(
+        assert!(crate::ui::widgets::selection_bar::takes_shortcut(
             &select,
             &content.selection(),
             0
         ));
         // Selection mode's header too, with its longest heading ("No
-        // Episodes Selected"), which overflowed 360px (found in the M5
-        // review).
+        // Episodes Selected"), which must fit 360px.
         content.selection().set_active(true);
         let until = std::time::Instant::now() + Duration::from_millis(100);
         run_until(|| std::time::Instant::now() > until);
@@ -506,7 +505,7 @@ fn narrow_headers_fit_three_window_buttons() {
         content.selection().set_active(false);
     }
     window.destroy();
-    crate::ui::selection_bar::set_narrow(false);
+    crate::ui::widgets::selection_bar::set_narrow(false);
     settings.set_gtk_decoration_layout(layout.as_deref());
     for (section, needed) in needed {
         assert!(
@@ -680,7 +679,7 @@ fn rows_word_their_titles_and_subtitles() {
 /// where the header holding Select is hidden; the other shortcuts only in
 /// selection mode.
 fn selection_shortcuts_work_in_selection_mode() {
-    use crate::ui::selection_bar::{select_button, takes_shortcut};
+    use crate::ui::widgets::selection_bar::{select_button, takes_shortcut};
 
     let selection = Selection::default();
     let select = select_button(&selection);
@@ -709,7 +708,7 @@ fn selection_shortcuts_work_in_selection_mode() {
 /// description losing lines and Read More showing; a short one shows whole;
 /// stacked under the cover, four lines.
 fn the_podcast_header_fits_its_description() {
-    use crate::ui::show_hero::ShowHero;
+    use crate::ui::show_page::hero::ShowHero;
 
     let long = "Destination Linux is a weekly show where Ryan, Jill, and guests share \
         their passion for Linux and Open Source. It is a show for all experience \
@@ -772,8 +771,7 @@ fn the_podcast_header_fits_its_description() {
     assert!(read_more);
 
     // Many short paragraphs: the line limit is the whole text's, not each
-    // paragraph's (found by the user 2026-11-12, the text ran past the
-    // cover).
+    // paragraph's, or the text runs past the cover.
     let paragraphs = "<p>The first paragraph of a show's description.</p>\
         <p>A second one.</p><p>A third.</p><p>A fourth.</p><p>A fifth.</p>\
         <p>A sixth.</p><p>A seventh.</p><p>An eighth.</p><p>A ninth.</p>";
@@ -846,25 +844,27 @@ fn favorite_rows_show_a_star() {
 /// and Move Down, unavailable at the queue's ends. Dragged, a row stays
 /// inside its card, the others make way, and letting go saves the order.
 fn queued_rows_can_be_reordered() {
+    use crate::navigation::Location;
+    use crate::ui::models::QueueData;
     use crate::ui::models::RowAction;
-    use crate::ui::queue_data::QueueData;
-    use crate::ui::queue_view::{QueueView, QueueViewInput, QueueViewOutput};
+    use crate::ui::sections::list::{SectionList, SectionListOutput};
+    use crate::ui::sections::queue;
     use crate::ui::widgets::queue_card::QueueCard;
 
     let asked = Rc::new(std::cell::RefCell::new(Vec::new()));
     let record = asked.clone();
-    let view = QueueView::new(Selection::default());
-    view.connect_output(move |QueueViewOutput::Action(item, action)| {
+    let view = SectionList::new(Location::Queue, "Queue", Selection::default());
+    view.connect_output(move |SectionListOutput::Action(item, action)| {
         record.borrow_mut().push((item.episode.id.0, action));
     });
     let window = window(&view);
-    view.send(QueueViewInput::Set(Box::new(QueueData {
+    view.set(queue::listing(&QueueData {
         now_playing: Some(episode(1, None)),
         queued: vec![episode(2, None), episode(3, None), episode(4, None)],
         from_source: vec![episode(5, None)],
         source_name: Some("New".into()),
         next: None,
-    })));
+    }));
     let settle = || {
         let until = std::time::Instant::now() + Duration::from_millis(300);
         run_until(|| std::time::Instant::now() > until);
@@ -1048,7 +1048,7 @@ fn downloads_show_on_rows() {
 }
 
 /// A partly played episode of unknown length has no progress bar, which
-/// could only stay empty (found in the M5 review).
+/// could only stay empty.
 fn progress_needs_a_length() {
     let row = EpisodeRow::new(&setup());
     let window = window(&row);

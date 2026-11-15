@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Search results, in place of the section (or of a podcast page's
-//! episodes, in Everywhere scope), as the mockup lays them out: the
-//! matching shows as tiles under Shows, then the matching episodes in one
-//! card under a heading that counts them. With nothing found, a status page
-//! whose suggested Search Online opens the Add page with the query.
+//! A section's search results, in place of the section: the matching shows
+//! as tiles (in Shows), or the matching episodes in one card under a
+//! heading that counts them. With nothing found, a status page; in Shows,
+//! its suggested Search Online opens the Add page with the query.
 
 use std::rc::Rc;
 
@@ -14,14 +13,14 @@ use beacon_core::model::ShowId;
 use gettextrs::{gettext, ngettext};
 use gtk::glib;
 
+use super::shows_grid::show_tile_with;
 use crate::navigation::Location;
-use crate::ui::covers::Cover;
-use crate::ui::episode_list::{Entry, EpisodeList};
 use crate::ui::messages::Output;
+use crate::ui::models::SearchResults;
 use crate::ui::models::{EpisodeItem, RowAction, ShowCard};
-use crate::ui::search_data::SearchResults;
 use crate::ui::selection::Selection;
-use crate::ui::shows_grid::show_tile_with;
+use crate::ui::widgets::covers::Cover;
+use crate::ui::widgets::episode_list::{Entry, EpisodeList};
 use crate::ui::widgets::episode_row::RowSetup;
 
 #[derive(Debug)]

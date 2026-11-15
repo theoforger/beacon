@@ -12,12 +12,12 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gtk::{self, glib, pango};
+use gtk::{glib, pango};
 
-use crate::ui::covers::Cover;
 use crate::ui::dialogs::description;
 use crate::ui::links;
 use crate::ui::models::ShowPageData;
+use crate::ui::widgets::covers::Cover;
 
 /// The cover beside the text, and above it when narrow: GNOME Music's large
 /// and medium album art (`ArtSize`), which gives the text room beside it.
@@ -51,8 +51,8 @@ struct Parts {
     narrow: Cell<bool>,
     /// The layout last set up (stacked or not), and the width the
     /// description was last fitted to: re-aligning every label, or fitting
-    /// a long description again, on each step of a window resize made the
-    /// page lag (found by the user on Destination Linux, 2026-11-08).
+    /// a long description again, on each step of a window resize makes the
+    /// page lag.
     laid_out: Cell<Option<bool>>,
     fitted: Cell<i32>,
     /// Where the description shown is cut, in bytes of its text, or
@@ -101,8 +101,8 @@ impl ShowHero {
         // Opens the whole description when it does not fit, as GNOME
         // Podcasts' Read More does; in a dialog rather than in place, so the
         // header keeps the cover's height. A link on one line under the text
-        // rather than a button, to leave the description more room (asked by
-        // the user; the HIG says nothing on links). It cannot end the
+        // rather than a button, to leave the description more room (the HIG
+        // says nothing on links). It cannot end the
         // description's last line: the ellipsis would cut it off.
         let read_more = gtk::Label::builder()
             .use_markup(true)
@@ -277,7 +277,7 @@ impl Parts {
         });
     }
 
-    /// Stacked, everything is centred under the cover (asked by the user);
+    /// Stacked, everything is centred under the cover;
     /// beside it, everything starts at the cover's edge.
     fn align(&self, centred: bool) {
         let (align, xalign, justify) = if centred {
@@ -369,9 +369,9 @@ impl Parts {
             }
         };
         // Cut the text where its last line ends, rather than leave it to
-        // the label: as one paragraph, the label ellipsized the rest of
-        // the text into its last line, so the next paragraph's first word
-        // came after the end of the one cut (found by the user 2026-11-12).
+        // the label: as one paragraph, the label would ellipsize the rest
+        // of the text into its last line, so the next paragraph's first
+        // word would come after the end of the one cut.
         let cut_at = cut.then(|| ends[(lines.min(total) - 1).max(0) as usize]);
         if self.cut_at.replace(cut_at) != cut_at {
             let markup = self.markup.borrow();
@@ -413,9 +413,8 @@ impl Parts {
 
 /// `markup` as one paragraph, its breaks kept as line separators: a
 /// label's line limit applies to each paragraph, so a description of many
-/// short paragraphs showed several lines of each and ran past the cover
-/// (found by the user 2026-11-12). Read More shows the paragraphs as they
-/// are.
+/// short paragraphs would show several lines of each and run past the
+/// cover. Read More shows the paragraphs as they are.
 fn one_paragraph(markup: &str) -> String {
     markup.replace('\n', "\u{2028}")
 }

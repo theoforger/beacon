@@ -5,7 +5,7 @@
 use beacon_core::model::EpisodeId;
 use gettextrs::gettext;
 use gtk::subclass::prelude::*;
-use gtk::{self, gdk, glib, prelude::*};
+use gtk::{gdk, glib, prelude::*};
 
 use super::EpisodeRow;
 
@@ -42,8 +42,7 @@ impl EpisodeRow {
 
     /// Selecting by the check box, a secondary click or a long press. The
     /// check box shows only in selection mode, not on hover as the HIG has
-    /// it; the row menu's Select starts selecting instead (asked by the
-    /// user, 2026-11-04).
+    /// it; the row menu's Select starts selecting instead.
     pub(super) fn connect_selection(&self) {
         let toggle = |row: &glib::WeakRef<EpisodeRow>| {
             let row = row.upgrade()?;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! M8 scenarios: import the OPML files other podcast apps export, export
+//! Import the OPML files other podcast apps export, export
 //! the library, and import that again with nothing lost. Feeds come from
 //! `tests/fixtures/` through a local HTTP server.
 

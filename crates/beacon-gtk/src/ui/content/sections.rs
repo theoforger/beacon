@@ -12,7 +12,7 @@ use gtk::glib;
 use crate::navigation::Location;
 use crate::ui::dialogs::import;
 use crate::ui::selection::Selection;
-use crate::ui::selection_bar::{self, OnChange};
+use crate::ui::widgets::selection_bar::{self, OnChange};
 
 use super::ROOT_TAG;
 

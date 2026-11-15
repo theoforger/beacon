@@ -8,6 +8,8 @@
 //! button and Alt+Left. The pane routes data from the window to its views
 //! and their actions back.
 
+use std::rc::Rc;
+
 use adw::prelude::*;
 use adw::subclass::prelude::*;
 use beacon_core::model::ShowPrefs;
@@ -17,12 +19,12 @@ use crate::navigation::Location;
 use crate::ui::add_page::{AddPage, AddPageInput};
 use crate::ui::labels;
 use crate::ui::messages::{Inbox, Output};
-use crate::ui::new_view::NewViewInput;
-use crate::ui::page_filters;
-use crate::ui::search_view::SearchView;
-use crate::ui::selection_bar;
+use crate::ui::sections::new;
+use crate::ui::sections::search_view::SearchView;
+use crate::ui::sections::shows_grid::{ShowsGrid, ShowsGridInput, ShowsGridOutput};
 use crate::ui::show_page::{PREVIEW_TAG, PageKind, SHOW_TAG, ShowPage, ShowPageInput};
-use crate::ui::shows_grid::{ShowsGrid, ShowsGridInput, ShowsGridOutput};
+use crate::ui::widgets::page_filters;
+use crate::ui::widgets::selection_bar;
 
 mod build;
 mod directory;
@@ -197,7 +199,7 @@ impl Content {
             // Each one's own flag: `is_visible` also asks the start, which
             // this hides.
             let shown = |widget: &gtk::Widget| widget.property::<bool>("visible");
-            std::rc::Rc::new(move || {
+            Rc::new(move || {
                 start.set_visible(
                     (shown(holder.upcast_ref()) && shown(refresh.upcast_ref()))
                         || shown(clear.upcast_ref()),
@@ -259,27 +261,27 @@ impl Content {
     /// The refresh bar: showing, fraction, tooltip. For tests.
     #[cfg(test)]
     pub fn import_state(&self) -> (bool, f64, Option<String>) {
-        self.imp().parts.get().expect("built").refresh_bar.state()
+        self.parts().refresh_bar.state()
     }
 
     /// The header's Select, for tests.
     #[cfg(test)]
     pub fn select_button(&self) -> gtk::Button {
-        let parts = self.imp().parts.get().expect("built");
+        let parts = self.parts();
         parts.lists.select.clone()
     }
 
     /// The sections' selection, for tests.
     #[cfg(test)]
     pub fn selection(&self) -> crate::ui::selection::Selection {
-        let parts = self.imp().parts.get().expect("built when constructed");
+        let parts = self.parts();
         parts.lists.selection.clone()
     }
 
     /// Refresh Feeds and Clear, which share the header's start, for tests.
     #[cfg(test)]
     pub fn start_buttons(&self) -> (gtk::Button, gtk::Button) {
-        let parts = self.imp().parts.get().expect("built when constructed");
+        let parts = self.parts();
         (self.widgets().refresh.clone(), parts.lists.clear.clone())
     }
 
@@ -298,11 +300,15 @@ impl Content {
     pub fn toggle_search(&self) {
         let widgets = self.widgets();
         if widgets.navigation.visible_page_tag().as_deref() == Some(SHOW_TAG) {
-            let parts = self.imp().parts.get().expect("built when constructed");
+            let parts = self.parts();
             parts.show_page.toggle_search();
         } else {
             widgets.toggle_search();
         }
+    }
+
+    pub(super) fn parts(&self) -> &Parts {
+        self.imp().parts.get().expect("built when constructed")
     }
 
     pub fn widgets(&self) -> &ContentWidgets {
@@ -311,7 +317,7 @@ impl Content {
 
     fn update(&self, message: ContentInput) {
         let imp = self.imp();
-        let parts = imp.parts.get().expect("built when constructed");
+        let parts = self.parts();
         let widgets = self.widgets();
         let navigation = &widgets.navigation;
         match message {
@@ -359,7 +365,7 @@ impl Content {
             }
             // The show is gone (unsubscribed): leave its page for the one
             // under it, as Back does, such as the results it was subscribed
-            // from (found by the user 2026-11-12: it went to the section).
+            // from, not for the section.
             ContentInput::CloseShow => {
                 if let Some(feed) = parts.show_page.feed() {
                     parts.add_page.send(AddPageInput::Subscribed(feed, None));
@@ -378,15 +384,11 @@ impl Content {
             } => {
                 imp.new_prefs.set(prefs);
                 parts.new_filter.set_prefs(&prefs);
-                parts.lists.set_new(NewViewInput::Set {
-                    items,
-                    prefs,
-                    has_shows,
-                });
+                parts.lists.set_new(new::listing(items, prefs, has_shows));
             }
             ContentInput::Refreshing(running) => parts.refresh_bar.set_running(running),
             ContentInput::ImportProgress(progress) => parts.refresh_bar.set_import(progress),
-            ContentInput::SetQueue(data) => parts.lists.set_queue(data),
+            ContentInput::SetQueue(data) => parts.lists.set_queue(&data),
             ContentInput::SetFavorites(items) => parts.lists.set_favorites(items),
             ContentInput::SetDownloaded(items) => parts.lists.set_downloaded(items),
             ContentInput::OpenAdd

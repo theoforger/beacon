@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! M7's scenarios in real widgets: searching the library from the root
-//! page, Search Online, This Show and Everywhere on a podcast page, the
+//! Searching, in real widgets: each section's own search from the root
+//! page, Search Online, a podcast page's own search, the
 //! Add page's states with canned directory answers, and the new headers in
 //! the narrowest window.
 
@@ -18,11 +18,11 @@ use url::Url;
 
 use super::{NARROWEST, episode, first, minimum_width, run_until, window};
 use crate::navigation::Location;
+use crate::ui::add_page::directory_row::DirectoryItem;
 use crate::ui::add_page::{ADD_TAG, AddPageInput};
 use crate::ui::content::{Content, ContentInput, ContentOutput, SearchScope};
-use crate::ui::directory_row::DirectoryItem;
+use crate::ui::models::SearchResults;
 use crate::ui::models::{ShowCard, ShowPageData};
-use crate::ui::search_data::SearchResults;
 use crate::ui::show_page::{PageKind, ShowPage, ShowPageInput, ShowPageOutput};
 
 fn wait(ms: u64) {
@@ -206,7 +206,7 @@ pub(super) fn the_add_page_shows_the_directorys_answers() {
             .filter(|o| matches!(o, ContentOutput::SearchDirectory(_)))
             .count()
     };
-    // Typing goes nowhere (asked by the user 2026-11-12), however long it
+    // Typing goes nowhere, however long it
     // pauses; Search sends it.
     add.type_text("long signal");
     wait(1200);
@@ -270,7 +270,7 @@ pub(super) fn narrow_search_headers_fit() {
     details.set_visible(false);
     let page = ShowPage::new(&details, PageKind::Library);
     page.send(ShowPageInput::Set(Box::new(page_data())));
-    crate::ui::selection_bar::set_narrow(true);
+    crate::ui::widgets::selection_bar::set_narrow(true);
     let preview_details = gtk::ToggleButton::new();
     preview_details.set_visible(false);
     let preview = ShowPage::new(&preview_details, PageKind::Preview);
@@ -307,7 +307,7 @@ pub(super) fn narrow_search_headers_fit() {
         }
         window.destroy();
     }
-    crate::ui::selection_bar::set_narrow(false);
+    crate::ui::widgets::selection_bar::set_narrow(false);
     settings.set_gtk_decoration_layout(layout.as_deref());
     for (name, needed) in needed {
         assert!(needed <= NARROWEST, "the {name} needs {needed}px");
@@ -344,8 +344,8 @@ pub(super) fn the_podcast_title_waits_for_the_hero_to_scroll_away() {
     wait(300);
     assert!(!header.shows_title(), "back at the top");
     // Straight from the bottom to near the top, as a fast scroll goes: the
-    // hero is laid out again only after the jump (found by the user
-    // 2026-11-12, the title stayed).
+    // hero is laid out again only after the jump, and the title must not
+    // stay.
     for near_top in [0.0, 1.0, 20.0] {
         adjustment.set_value(adjustment.upper());
         wait(300);
@@ -371,8 +371,8 @@ pub(super) fn the_podcast_title_waits_for_the_hero_to_scroll_away() {
 }
 
 /// Narrowing and widening the window leaves the details pane as it was
-/// (found by the user 2026-11-12: widening always opened it, then, once
-/// pinned, always closed it), with the app's own breakpoint setters.
+/// (widening neither opens nor closes it), with the app's own breakpoint
+/// setters.
 pub(super) fn resizing_leaves_the_details_pane_as_it_was() {
     for open in [false, true] {
         let split = crate::app::details_split(&gtk::Label::new(None), &gtk::Label::new(None));
@@ -413,7 +413,7 @@ pub(super) fn resizing_leaves_the_details_pane_as_it_was() {
 /// Subscribe only once the feed has loaded. Nothing it does reaches the
 /// library but Subscribe.
 pub(super) fn a_preview_is_the_podcast_page_with_subscribe() {
-    use crate::ui::preview_data;
+    use crate::ui::show_page::preview_data;
     use crate::ui::widgets::episode_row::EpisodeRow;
 
     let page = ShowPage::new(&gtk::ToggleButton::new(), PageKind::Preview);
@@ -477,8 +477,8 @@ pub(super) fn subscribing_swaps_the_preview_for_the_shows_page() {
 }
 
 /// Unsubscribing leaves the show's page for the page under it, such as
-/// the Add page's results it was subscribed from, not the section (found
-/// by the user 2026-11-12); those results no longer say Subscribed.
+/// the Add page's results it was subscribed from, not the section; those
+/// results no longer say Subscribed.
 pub(super) fn unsubscribing_returns_to_the_page_before() {
     let content = Content::default();
     let window = window(&content);

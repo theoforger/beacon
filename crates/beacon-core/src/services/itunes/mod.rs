@@ -258,7 +258,9 @@ impl ItunesClient {
     }
 
     fn state(&self) -> std::sync::MutexGuard<'_, State> {
-        self.state.lock().unwrap_or_else(|e| e.into_inner())
+        self.state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Search `country`'s directory for shows matching `term`.
@@ -267,10 +269,10 @@ impl ItunesClient {
         term: &str,
         country: &str,
     ) -> Result<Vec<DirectoryShow>, ItunesError> {
-        let key = cache_key(term, country);
         if term.trim().is_empty() {
             return Ok(Vec::new());
         }
+        let key = cache_key(term, country);
         let url = search_url(&self.search, term, country);
         self.get(key, url, country).await
     }

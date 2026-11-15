@@ -10,12 +10,12 @@ use std::time::Duration;
 use adw::prelude::*;
 use beacon_core::playback::{self, SleepTimer};
 use gettextrs::{gettext, ngettext};
-use gtk::{self, gio, glib, pango};
+use gtk::{gio, glib, pango};
 
 use super::{COVER_SIZE, PlayerBarOutput, PlayerBarWidgets, Sender, chapters, compact};
-use crate::ui::covers::Cover;
 use crate::ui::format;
-use crate::ui::play_button;
+use crate::ui::widgets::covers::Cover;
+use crate::ui::widgets::play_button;
 
 /// Build the bar into `root`, its controls reporting to `sender`. While
 /// `setting` is set, changes to the sliders are the bar's own, not the

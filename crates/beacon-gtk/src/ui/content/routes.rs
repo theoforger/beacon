@@ -8,7 +8,7 @@ use beacon_core::queue::Source;
 use super::{ContentInput, ContentOutput, SearchScope};
 use crate::navigation::Location;
 use crate::ui::messages::Output;
-use crate::ui::search_view::SearchViewOutput;
+use crate::ui::sections::search_view::SearchViewOutput;
 use crate::ui::show_page::ShowPageOutput;
 
 /// The search results' requests: rows and shows as everywhere else; a

@@ -3,8 +3,8 @@
 //! A page's episodes in a recycling list, as the HIG asks of long lists
 //! ("For large or dynamic lists, see list views"): only the rows near the
 //! screen exist, bound again as the list scrolls, so a feed of thousands of
-//! episodes costs what a screenful does. Decided 2026-11-08, departing from
-//! GNOME Podcasts' `GtkListBox`es, which laid out every row they held.
+//! episodes costs what a screenful does. This departs from GNOME Podcasts'
+//! `GtkListBox`es, which lay out every row they hold.
 //!
 //! The list is a one-column `GtkGridView` named as a list for screen
 //! readers, not a `GtkListView`: a list view keeps about 200 rows whatever
@@ -26,11 +26,11 @@ use std::rc::Rc;
 use beacon_core::model::{EpisodeId, ShowId};
 
 use gtk::subclass::prelude::*;
-use gtk::{self, gio, glib, pango, prelude::*};
+use gtk::{gio, glib, pango, prelude::*};
 
+use super::episode_row::{EpisodeRow, RowSetup};
+use super::queue_card::QueueCard;
 use crate::ui::models::{EpisodeItem, RowAction};
-use crate::ui::widgets::episode_row::{EpisodeRow, RowSetup};
-use crate::ui::widgets::queue_card::QueueCard;
 
 /// A season of a show, by number; `None` for its episodes without one.
 pub type FoldKey = (ShowId, Option<u32>);

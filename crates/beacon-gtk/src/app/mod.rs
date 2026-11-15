@@ -11,6 +11,7 @@ mod directory;
 pub(crate) mod downloads;
 mod library;
 mod lists;
+mod loaders;
 mod media;
 mod object;
 mod opml;
@@ -34,16 +35,17 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use adw::prelude::*;
-use beacon_core::model::{EpisodeId, ShowId};
+use beacon_core::model::{Chapter, Episode, EpisodeId, ShowId};
 use beacon_core::queue::Source;
-use beacon_core::services::library::{Library, RefreshSummary};
-use beacon_core::{LibraryError, PlaybackError, StoreError};
+use beacon_core::services::library::{FeedPreview, Library, RefreshSummary};
+use beacon_core::{DownloadError, ItunesError, LibraryError, PlaybackError, StoreError};
 use gtk::{gio, glib};
 use url::Url;
 
 use crate::navigation::Location;
 use crate::player::mpris::MediaControl;
 use crate::player::{Player, PlayerEvent};
+use crate::ui::add_page::directory_row::DirectoryItem;
 use crate::ui::content::{Content, ContentInput, ContentOutput};
 use crate::ui::details_pane::{DetailsPane, DetailsPaneInput, DetailsPaneOutput};
 use crate::ui::labels;
@@ -100,22 +102,18 @@ pub enum AppCommand {
     Loaded(Box<Result<library::Loaded, StoreError>>),
     Subscribed(Url, Result<ShowId, LibraryError>),
     /// A refresh finished; `true` for the one at startup.
-    Refreshed(RefreshSummary, bool),
+    Refreshed(Result<RefreshSummary, StoreError>, bool),
     /// An episode's own cover, fetched for the details pane and the bar.
     EpisodeCover(EpisodeId, Option<PathBuf>),
     /// The episode Next Episode found, if any.
     PlayNext(Option<Box<EpisodeItem>>),
     /// An episode's chapters, loaded for the details pane and the player
     /// bar.
-    Chapters(EpisodeId, Vec<beacon_core::model::Chapter>),
+    Chapters(EpisodeId, Vec<Chapter>),
     DownloadsDeleted(Result<usize, StoreError>),
     /// A download ended: done, failed or cancelled, with the episode's
     /// title when it failed.
-    Downloaded(
-        EpisodeId,
-        String,
-        Result<PathBuf, beacon_core::DownloadError>,
-    ),
+    Downloaded(EpisodeId, String, Result<PathBuf, DownloadError>),
     /// Old downloads deleted, as Preferences asks.
     Cleaned(Result<usize, StoreError>),
     /// The episode last played, read back at launch.
@@ -123,17 +121,11 @@ pub enum AppCommand {
     Sync(Box<sync::SyncCommand>),
     Opml(opml::OpmlCommand),
     /// Apple's directory answered the request with this key.
-    Directory(
-        String,
-        Result<Vec<crate::ui::directory_row::DirectoryItem>, beacon_core::ItunesError>,
-    ),
+    Directory(String, Result<Vec<DirectoryItem>, ItunesError>),
     /// A directory result's thumbnail, if it could be fetched.
     DirectoryArt(Url, Option<PathBuf>),
     /// A directory result's feed, fetched for its preview.
-    Preview(
-        Url,
-        Box<Result<beacon_core::services::library::FeedPreview, LibraryError>>,
-    ),
+    Preview(Url, Box<Result<FeedPreview, LibraryError>>),
 }
 
 /// The window's parts the app reaches into.
@@ -164,11 +156,11 @@ pub struct App {
     details_source: Option<Source>,
     /// The episode the list carries on after: the playing one, or else
     /// the last played. It and `source` are kept in settings, so the
-    /// Queue's Next from survives a restart (found missing by the user).
+    /// Queue's Next from survives a restart.
     after: Option<EpisodeId>,
     /// What plays after the playing episode, as last loaded; preloaded
     /// once the playing one has buffered.
-    up_next: Option<beacon_core::model::Episode>,
+    up_next: Option<Episode>,
     /// The latest background request for each part of the views.
     requests: library::Requests,
     has_shows: bool,
@@ -211,7 +203,7 @@ pub struct App {
     export: gio::SimpleAction,
     /// The search showing: of a section's own list, with the section
     /// (`search`), or of the podcast page (`show_search`).
-    search: Option<(String, crate::navigation::Location)>,
+    search: Option<(String, Location)>,
     show_search: Option<String>,
 }
 
@@ -272,9 +264,7 @@ impl App {
             AppCommand::Subscribed(url, result) => {
                 self.subscribed(&url, result);
             }
-            AppCommand::Refreshed(summary, at_startup) => {
-                self.refreshed(&summary, at_startup);
-            }
+            AppCommand::Refreshed(result, at_startup) => self.refreshed(result, at_startup),
             AppCommand::EpisodeCover(id, Some(path)) => self.episode_cover_arrived(id, path),
             AppCommand::EpisodeCover(_, None)
             | AppCommand::PlayNext(None)

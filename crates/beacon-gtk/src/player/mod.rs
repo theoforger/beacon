@@ -60,7 +60,7 @@ struct Slot {
 }
 
 /// One episode at a time, through `GstPlay`, with the next one preloaded in
-/// a second `GstPlay` once asked (asked by the user 2026-11-08): when it is
+/// a second `GstPlay` once asked: when it is
 /// played, the two swap and it starts at once. Only the playing one's
 /// events are reported.
 pub struct Player {

@@ -2,8 +2,7 @@
 
 //! The sections with episode lists under the content header: New, Queue,
 //! Favorites and Downloaded. They share one selection, whose Select button
-//! and bar are the header's (asked by the user 2026-11-08 for Queue,
-//! Favorites and Downloaded, as New had), and Queue and Downloaded have a
+//! and bar are the header's, and Queue and Downloaded have a
 //! Clear button at the header's start.
 
 use std::cell::{Cell, RefCell};
@@ -16,20 +15,19 @@ use gtk::prelude::*;
 
 use super::ContentOutput;
 use crate::navigation::Location;
-use crate::ui::episodes_view::{EpisodesView, EpisodesViewInput, EpisodesViewOutput};
+use crate::ui::labels;
 use crate::ui::messages::Output;
-use crate::ui::models::EpisodeItem;
-use crate::ui::new_view::{NewView, NewViewInput, NewViewOutput};
-use crate::ui::queue_data::QueueData;
-use crate::ui::queue_view::{QueueView, QueueViewInput, QueueViewOutput};
+use crate::ui::models::{EpisodeItem, QueueData};
+use crate::ui::sections::list::{Listing, SectionList, SectionListOutput};
+use crate::ui::sections::{episodes, queue};
 use crate::ui::selection::Selection;
-use crate::ui::selection_bar;
+use crate::ui::widgets::selection_bar;
 
 pub(super) struct Lists {
-    pub(super) new: NewView,
-    queue: QueueView,
-    favorites: EpisodesView,
-    downloaded: EpisodesView,
+    new: SectionList,
+    queue: SectionList,
+    favorites: SectionList,
+    downloaded: SectionList,
     pub(super) selection: Selection,
     /// The header's Select, in the sections that have selection mode.
     pub(super) select: gtk::Button,
@@ -44,37 +42,34 @@ pub(super) struct Lists {
 impl Lists {
     pub(super) fn new(output: &Output<ContentOutput>) -> Self {
         let selection = Selection::default();
-        let new = NewView::new(selection.clone());
-        new.connect_output({
+        // `source` is the list a row's episode plays on from; the Queue's
+        // rows have none, keeping the list the playing one came from.
+        let list = |section: Location, name: String, source: Option<Source>| {
+            let view = SectionList::new(section, &name, selection.clone());
             let output = output.clone();
-            move |message| match message {
-                NewViewOutput::Action(item, action) => {
-                    output.emit(ContentOutput::Action(item, action, Some(Source::New)));
-                }
-            }
-        });
-        let queue = QueueView::new(selection.clone());
-        queue.connect_output({
-            let output = output.clone();
-            move |message| match message {
-                // The Queue's rows keep the list the playing one came from.
-                QueueViewOutput::Action(item, action) => {
-                    output.emit(ContentOutput::Action(item, action, None));
-                }
-            }
-        });
-        let list = |section: Location, source: Source| {
-            let view = EpisodesView::new(section, selection.clone());
-            let output = output.clone();
-            view.connect_output(move |message| match message {
-                EpisodesViewOutput::Action(item, action) => {
-                    output.emit(ContentOutput::Action(item, action, Some(source)));
-                }
+            view.connect_output(move |SectionListOutput::Action(item, action)| {
+                output.emit(ContentOutput::Action(item, action, source));
             });
             view
         };
-        let favorites = list(Location::Favorites, Source::Favorites);
-        let downloaded = list(Location::Downloaded, Source::Downloaded);
+        // Translators: how a screen reader names the New section's list.
+        let new = list(Location::New, gettext("New Episodes"), Some(Source::New));
+        // Translators: how a screen reader names the Queue section's list.
+        let queue = list(Location::Queue, gettext("Queue"), None);
+        let favorites = list(
+            Location::Favorites,
+            labels::title(Location::Favorites),
+            Some(Source::Favorites),
+        );
+        let downloaded = list(
+            Location::Downloaded,
+            labels::title(Location::Downloaded),
+            Some(Source::Downloaded),
+        );
+        // Each shows its empty state until the window loads it.
+        favorites.set(episodes::listing(Location::Favorites, Vec::new()));
+        downloaded.set(episodes::listing(Location::Downloaded, Vec::new()));
+        queue.set(queue::listing(&QueueData::default()));
 
         let clear = gtk::Button::builder()
             .icon_name("user-trash-symbolic")
@@ -152,25 +147,27 @@ impl Lists {
             .update_property(&[gtk::accessible::Property::Label(&label)]);
     }
 
-    pub(super) fn set_queue(&self, data: Box<QueueData>) {
+    pub(super) fn set_queue(&self, data: &QueueData) {
         self.queued
             .replace(data.queued.iter().map(|i| i.episode.id).collect());
         self.update_clear();
-        self.queue.send(QueueViewInput::Set(data));
+        self.queue.set(queue::listing(data));
     }
 
     pub(super) fn set_favorites(&self, items: Vec<EpisodeItem>) {
-        self.favorites.send(EpisodesViewInput::Set(items));
+        self.favorites
+            .set(episodes::listing(Location::Favorites, items));
     }
 
     pub(super) fn set_downloaded(&self, items: Vec<EpisodeItem>) {
         self.downloads
             .replace(items.iter().map(|i| i.episode.id).collect());
         self.update_clear();
-        self.downloaded.send(EpisodesViewInput::Set(items));
+        self.downloaded
+            .set(episodes::listing(Location::Downloaded, items));
     }
 
-    pub(super) fn set_new(&self, input: NewViewInput) {
-        self.new.send(input);
+    pub(super) fn set_new(&self, listing: Listing) {
+        self.new.set(listing);
     }
 }

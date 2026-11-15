@@ -3,7 +3,7 @@
 //! Disk cache for cover art, keyed by the image URL.
 
 use std::fmt::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use sha2::{Digest, Sha256};
 use url::Url;
@@ -19,10 +19,6 @@ pub struct CoverCache {
 impl CoverCache {
     pub fn new(dir: PathBuf, http: reqwest::Client) -> Self {
         Self { dir, http }
-    }
-
-    pub fn dir(&self) -> &Path {
-        &self.dir
     }
 
     /// Where the cover for `url` is, or will be, stored.

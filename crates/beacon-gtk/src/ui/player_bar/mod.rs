@@ -17,14 +17,14 @@ use adw::subclass::prelude::*;
 use beacon_core::model::{Chapter, EpisodeId};
 use beacon_core::playback::SleepTimer;
 use gettextrs::gettext;
+use gtk::gio;
 use gtk::glib;
-use gtk::{self, gio};
 
 use crate::player::PlaybackState;
-use crate::ui::covers::Cover;
 use crate::ui::format;
 use crate::ui::messages::{Inbox, Output, ViewSender};
-use crate::ui::play_button;
+use crate::ui::widgets::covers::Cover;
+use crate::ui::widgets::play_button;
 
 mod build;
 mod chapters;
@@ -87,7 +87,7 @@ pub struct State {
     /// with each of the player's four position updates.
     shown_second: Option<(u64, u64)>,
     /// How much of the episode the player holds, shown as the seek bar's
-    /// fill (asked by the user 2026-11-09).
+    /// fill.
     buffered: f64,
 }
 

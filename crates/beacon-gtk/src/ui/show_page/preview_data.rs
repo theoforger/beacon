@@ -12,7 +12,7 @@ use beacon_core::services::library::FeedPreview;
 use chrono::Utc;
 use url::Url;
 
-use crate::ui::directory_row::DirectoryItem;
+use crate::ui::add_page::directory_row::DirectoryItem;
 use crate::ui::models::{EpisodeItem, ShowPageData, arrange};
 
 /// The id a previewed show and its episodes stand in with: the store's ids
@@ -129,8 +129,7 @@ pub(crate) mod tests {
         let items: Vec<_> = seasons.iter().flat_map(|s| &s.episodes).collect();
         assert_eq!(items.len(), preview.feed.episodes.len());
         assert!(items.iter().all(|i| i.episode.id.0 < 0 && !i.in_queue));
-        // Nothing is new in a show not subscribed to: no blue dots (found
-        // by the user 2026-11-12).
+        // Nothing is new in a show not subscribed to: no blue dots.
         assert!(items.iter().all(|i| !i.episode.state.is_new()));
         let mut ids: Vec<_> = items.iter().map(|i| i.episode.id).collect();
         ids.sort();

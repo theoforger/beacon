@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! M6 scenarios against a mock nextcloud-gpodder: a fresh library picks up
+//! Scenarios against a mock nextcloud-gpodder: a fresh library picks up
 //! a show and a position from the server; a local play and an unsubscribe
 //! are pushed and leave nothing pending. Also the login flows, Log Out and
 //! how HTTP statuses map to errors.

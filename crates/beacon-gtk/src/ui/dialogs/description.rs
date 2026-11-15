@@ -4,7 +4,7 @@
 //! shows only the start of it.
 
 use adw::prelude::*;
-use gtk::{self, pango};
+use gtk::pango;
 
 use crate::ui::links;
 

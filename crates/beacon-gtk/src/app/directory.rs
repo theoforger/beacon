@@ -18,10 +18,10 @@ use gtk::prelude::*;
 use url::Url;
 
 use super::{App, AppCommand};
+use crate::ui::add_page::directory_row::DirectoryItem;
 use crate::ui::content::ContentInput;
-use crate::ui::directory_row::DirectoryItem;
 use crate::ui::errors;
-use crate::ui::preview_data;
+use crate::ui::show_page::preview_data;
 
 /// The setting that names the directory's country; empty for automatic.
 pub(super) const COUNTRY_KEY: &str = "directory-country";

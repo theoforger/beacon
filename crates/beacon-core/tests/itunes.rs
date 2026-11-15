@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! M7 scenarios against canned iTunes Search API answers: search Apple's
+//! Scenarios against canned iTunes Search API answers: search Apple's
 //! directory, find a show from an Apple Podcasts link, preview a result's
 //! feed and subscribe to it, then find it in the library. Also the cache,
 //! the rate limit and how Apple's statuses map to errors.

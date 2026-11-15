@@ -4,13 +4,13 @@
 //! Modes page: "The header bar should show a cancel button and the heading
 //! should indicate the number of selected items." The page asks for the
 //! actions in an action bar at the bottom; Beacon puts them in the header
-//! instead, at its start (asked by the user, 2026-11-07): as icons, or one
+//! instead, at its start: as icons, or one
 //! menu where the page is too narrow for them. The heading is a menu with
 //! Select All and Select None, the classic GNOME selection title. A Select
 //! button in the page's own header enters selection mode; so do selecting
 //! a row and Ctrl+A. Escape and Cancel leave it. Narrow windows leave the
-//! Select button out (asked by the user 2026-11-10): beside three window
-//! buttons it crowded the title, and a long press, a secondary click or a
+//! Select button out: beside three window buttons it crowds the title,
+//! and a long press, a secondary click or a
 //! row menu's Select enters selection mode there.
 
 use std::cell::{Cell, RefCell};
@@ -20,7 +20,7 @@ use beacon_core::model::{EpisodeChange, EpisodeId};
 use gettextrs::{gettext, ngettext};
 
 use adw::prelude::*;
-use gtk::{self, gio, glib};
+use gtk::{gio, glib};
 
 use crate::ui::selection::Selection;
 
@@ -210,9 +210,9 @@ pub fn attach(
     let item = gio::MenuItem::new(Some(&gettext("Select _None")), Some("selection.none"));
     item.set_attribute_value("accel", Some(&"<Shift><Control>a".to_variant()));
     selecting.append_item(&item);
-    // A label that can shorten: "No Episodes Selected" in full made the
-    // header 70px wider than the narrowest window (found in the M5
-    // review). The menu button keeps its arrow beside it.
+    // A label that can shorten: "No Episodes Selected" in full makes the
+    // header 70px wider than the narrowest window. The menu button keeps
+    // its arrow beside it.
     let title_label = gtk::Label::builder()
         .ellipsize(gtk::pango::EllipsizeMode::End)
         .css_classes(["heading"])
