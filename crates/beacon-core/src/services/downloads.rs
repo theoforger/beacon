@@ -20,6 +20,9 @@ use url::Url;
 use crate::error::DownloadError;
 use crate::model::EpisodeId;
 
+/// How much of a download is gathered before it is written to its file.
+const WRITE_BUFFER: usize = 256 * 1024;
+
 /// How far a download got, shared with whoever shows it, and its Cancel.
 #[derive(Debug, Default)]
 pub struct Progress {
@@ -157,7 +160,9 @@ impl Downloader {
             .truncate(!resumed)
             .open(partial)
             .await?;
-        let mut file = tokio::io::BufWriter::new(file);
+        // Each write to the file is a trip to a blocking thread: gather
+        // the network's small chunks so there are few.
+        let mut file = tokio::io::BufWriter::with_capacity(WRITE_BUFFER, file);
         let mut body = response.bytes_stream();
         while let Some(chunk) = body.next().await {
             if progress.is_cancelled() {

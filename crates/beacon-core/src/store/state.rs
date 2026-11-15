@@ -95,7 +95,7 @@ impl Store {
     pub fn queue(&self) -> Result<Vec<EpisodeId>, StoreError> {
         let mut stmt = self
             .conn
-            .prepare("SELECT episode_id FROM queue ORDER BY position")?;
+            .prepare_cached("SELECT episode_id FROM queue ORDER BY position")?;
         let ids = stmt
             .query_map([], |row| row.get(0).map(EpisodeId))?
             .collect::<Result<_, _>>()?;

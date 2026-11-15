@@ -37,6 +37,9 @@ pub fn http_client() -> reqwest::Client {
 /// minutes; it gives up when the server stops sending instead.
 pub fn download_client() -> reqwest::Client {
     client_builder()
+        // Audio is compressed already, and a compressed answer would hide
+        // its length and break resuming a part by byte range.
+        .gzip(false)
         .read_timeout(Duration::from_secs(60))
         .build()
         .expect("the client configuration is static and valid")

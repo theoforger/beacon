@@ -15,7 +15,7 @@ futures-util = "0.3.34"
 linkify = "0.11.0"
 oo7 = "0.7.1"
 quick-xml = "0.42.0"
-reqwest = { version = "0.13.5", features = ["stream"] }
+reqwest = { version = "0.13.5", features = ["gzip", "stream"] }
 rss = { version = "2.1.2", default-features = false }
 rusqlite = { version = "0.41", features = ["chrono", "url"] }
 scraper = "0.29.0"

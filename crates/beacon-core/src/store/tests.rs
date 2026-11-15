@@ -44,10 +44,10 @@ fn a_library_gets_the_changes_it_has_not_had() {
     conn.execute_batch(MIGRATIONS[0]).unwrap();
     conn.pragma_update(None, "user_version", 1).unwrap();
     migrate(&mut conn).unwrap();
-    assert_eq!(version(&conn), 4);
+    assert_eq!(version(&conn), 6);
     // Applying again changes nothing.
     migrate(&mut conn).unwrap();
-    assert_eq!(version(&conn), 4);
+    assert_eq!(version(&conn), 6);
 }
 
 #[test]
@@ -58,7 +58,7 @@ fn a_library_from_a_newer_beacon_is_left_alone() {
         migrate(&mut conn),
         Err(StoreError::TooNew {
             applied: 9,
-            known: 4
+            known: 6
         })
     ));
 }
@@ -329,4 +329,56 @@ fn a_change_applies_to_every_episode_chosen() {
         .change_episodes(&ids, EpisodeChange::Queued(false), now())
         .unwrap();
     assert!(store.queue().unwrap().is_empty());
+}
+
+/// How SQLite would run `sql`, as `EXPLAIN QUERY PLAN` words it.
+fn plan(store: &Store, sql: &str) -> String {
+    let mut stmt = store
+        .conn
+        .prepare(&format!("EXPLAIN QUERY PLAN {}", sql.replace("?1", "1")))
+        .unwrap();
+    let steps: Vec<String> = stmt
+        .query_map([], |row| row.get(3))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    steps.join("; ")
+}
+
+#[test]
+fn the_views_read_only_their_own_episodes() {
+    // Each of these runs after every change to an episode; none may read
+    // the whole library to find its few.
+    let (store, _) = store_with_show();
+    for (sql, index) in [
+        (views::counts_sql(), "episodes_new"),
+        (views::new_counts_sql(), "episodes_new"),
+        (episodes_sql(views::FAVORITE), "episodes_favorite"),
+        (episodes_sql(views::DOWNLOADED), "episodes_downloaded"),
+        (episodes_sql("show_id = ?1"), "episodes_by_show"),
+        (episodes_sql("published_at >= ?1"), "episodes_by_date"),
+    ] {
+        let plan = plan(&store, &sql);
+        assert!(plan.contains(index), "{sql}: {plan}");
+        assert!(
+            !plan.contains("SCAN episodes") || plan.contains("USING"),
+            "{sql}: {plan}"
+        );
+        assert!(!plan.contains("TEMP B-TREE FOR ORDER"), "{sql}: {plan}");
+    }
+}
+
+#[test]
+fn a_feed_keeps_what_identifies_its_stored_copy() {
+    let (store, id) = store_with_show();
+    assert_eq!(store.feed_validators(id).unwrap(), Validators::default());
+    let validators = Validators {
+        etag: Some("\"abc\"".into()),
+        last_modified: Some("Wed, 28 Oct 2026 08:00:00 GMT".into()),
+    };
+    store.set_feed_validators(id, &validators).unwrap();
+    assert_eq!(store.feed_validators(id).unwrap(), validators);
+    // Refreshing the show's details leaves them alone.
+    store.update_show(id, &ShowInfo::default(), now()).unwrap();
+    assert_eq!(store.feed_validators(id).unwrap(), validators);
 }

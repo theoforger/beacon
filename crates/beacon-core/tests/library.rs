@@ -147,6 +147,62 @@ async fn show_without_seasons_has_none() {
 }
 
 #[tokio::test]
+async fn an_unchanged_feed_is_not_downloaded_again() {
+    let server = MockServer::start_async().await;
+    let body = fixture("plain.xml", &server);
+    let whole = server
+        .mock_async(|when, then| {
+            when.method(GET).path("/feed.xml");
+            then.status(200)
+                .header("etag", "\"v1\"")
+                .header("last-modified", "Wed, 28 Oct 2026 08:00:00 GMT")
+                .body(body);
+        })
+        .await;
+    let setup = library();
+    let id = setup
+        .library
+        .subscribe(&feed_url(&server, "/feed.xml"))
+        .await
+        .unwrap();
+    // The first refresh has nothing to send back, and gets the whole feed.
+    setup.library.refresh(id).await.unwrap();
+    whole.assert_calls_async(2).await;
+    whole.delete_async().await;
+
+    // From then on it says which copy it has, and the server need not
+    // send the feed.
+    let unchanged = server
+        .mock_async(|when, then| {
+            when.method(GET)
+                .path("/feed.xml")
+                .header("if-none-match", "\"v1\"")
+                .header("if-modified-since", "Wed, 28 Oct 2026 08:00:00 GMT");
+            then.status(304);
+        })
+        .await;
+    assert_eq!(
+        setup.library.refresh(id).await.unwrap(),
+        SyncStats::default()
+    );
+    unchanged.assert_async().await;
+    unchanged.delete_async().await;
+
+    // A changed feed comes with its new tag, and is stored as ever.
+    serve(&server, "/feed.xml", fixture("plain-updated.xml", &server)).await;
+    let stats = setup.library.refresh(id).await.unwrap();
+    assert_eq!(stats.added, 1);
+    // That answer had no tag: the next refresh sends none.
+    assert_eq!(
+        setup
+            .library
+            .with_store(|store| store.feed_validators(id))
+            .unwrap(),
+        Default::default()
+    );
+}
+
+#[tokio::test]
 async fn refresh_adds_only_new_episodes() {
     let server = MockServer::start_async().await;
     let old = serve(&server, "/feed.xml", fixture("plain.xml", &server)).await;

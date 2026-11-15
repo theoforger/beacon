@@ -160,19 +160,57 @@ impl ShowsGrid {
             return;
         }
         let empty = cards.is_empty();
-        imp.cards.replace(Some(cards.clone()));
-        let tiles: Vec<glib::BoxedAnyObject> = cards
-            .into_iter()
-            .map(Tile::Show)
-            .chain([Tile::Add])
-            .map(glib::BoxedAnyObject::new)
-            .collect();
         let store = imp.tiles.get().expect("built when constructed");
-        store.splice(0, store.n_items(), &tiles);
+        let old = imp.cards.replace(Some(cards.clone())).unwrap_or_default();
+        sync_tiles(store, &old, &cards);
         imp.stack
             .get()
             .expect("built when constructed")
             .set_visible_child_name(if empty { "empty" } else { "grid" });
+    }
+}
+
+/// Make `store`, which shows `old`, show `new`, with the Add Podcast tile
+/// after them. The shows it starts and ends with already stay where they
+/// are, their tiles replaced only if their cards changed; the ones between
+/// are swapped for the new ones. So a badge that changes rebuilds one tile,
+/// not the grid, which keeps its place and its focus.
+fn sync_tiles(store: &gio::ListStore, old: &[ShowCard], new: &[ShowCard]) {
+    let tile = |card: &ShowCard| glib::BoxedAnyObject::new(Tile::Show(card.clone()));
+    let position = |i: usize| u32::try_from(i).unwrap_or(u32::MAX);
+    if store.n_items() == 0 {
+        let tiles: Vec<_> = new
+            .iter()
+            .map(tile)
+            .chain([glib::BoxedAnyObject::new(Tile::Add)])
+            .collect();
+        store.splice(0, 0, &tiles);
+        return;
+    }
+    let (n, m) = (old.len(), new.len());
+    let mut start = 0;
+    while start < n.min(m) && old[start].id == new[start].id {
+        start += 1;
+    }
+    let mut end = 0;
+    while end < n.min(m) - start && old[n - 1 - end].id == new[m - 1 - end].id {
+        end += 1;
+    }
+    // From the end, so the old positions still hold.
+    for back in 0..end {
+        let (i, j) = (n - 1 - back, m - 1 - back);
+        if old[i] != new[j] {
+            store.splice(position(i), 1, &[tile(&new[j])]);
+        }
+    }
+    if n - start - end > 0 || m - start - end > 0 {
+        let middle: Vec<_> = new[start..m - end].iter().map(tile).collect();
+        store.splice(position(start), position(n - start - end), &middle);
+    }
+    for i in (0..start).rev() {
+        if old[i] != new[i] {
+            store.splice(position(i), 1, &[tile(&new[i])]);
+        }
     }
 }
 
@@ -279,4 +317,75 @@ fn text_tile(title: &str, subtitle: &str) -> gtk::Box {
     tile.append(&title);
     tile.append(&subtitle);
     tile
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    use super::*;
+
+    fn card(id: i64, new_count: u32) -> ShowCard {
+        ShowCard {
+            id: ShowId(id),
+            title: format!("Show {id}"),
+            author: None,
+            cover: None,
+            new_count,
+        }
+    }
+
+    fn shown(store: &gio::ListStore) -> Vec<Option<ShowCard>> {
+        (0..store.n_items())
+            .filter_map(|i| store.item(i).and_downcast::<glib::BoxedAnyObject>())
+            .map(|object| match &*object.borrow::<Tile>() {
+                Tile::Show(card) => Some(card.clone()),
+                Tile::Add => None,
+            })
+            .collect()
+    }
+
+    /// Syncs `store` from `old` to `new`, returning how many tiles were
+    /// replaced or added: what the grid builds again.
+    fn rebuilt(store: &gio::ListStore, old: &[ShowCard], new: &[ShowCard]) -> u32 {
+        let added = Rc::new(Cell::new(0));
+        let count = added.clone();
+        let handler = store.connect_items_changed(move |_, _, _, n| count.set(count.get() + n));
+        sync_tiles(store, old, new);
+        store.disconnect(handler);
+        let expected: Vec<_> = new.iter().cloned().map(Some).chain([None]).collect();
+        assert_eq!(shown(store), expected);
+        added.get()
+    }
+
+    #[test]
+    fn a_changed_badge_rebuilds_only_its_tile() {
+        let store = gio::ListStore::new::<glib::BoxedAnyObject>();
+        let cards: Vec<_> = (1..=50).map(|id| card(id, 0)).collect();
+        assert_eq!(
+            rebuilt(&store, &[], &cards),
+            51,
+            "the shows and Add Podcast"
+        );
+        let mut badged = cards.clone();
+        badged[0].new_count = 2;
+        badged[20].new_count = 1;
+        badged[49].new_count = 3;
+        assert_eq!(rebuilt(&store, &cards, &badged), 3);
+        assert_eq!(rebuilt(&store, &badged, &badged), 0);
+    }
+
+    #[test]
+    fn subscribing_and_unsubscribing_leave_the_other_tiles_in_place() {
+        let store = gio::ListStore::new::<glib::BoxedAnyObject>();
+        let with = |ids: &[i64]| ids.iter().map(|id| card(*id, 0)).collect::<Vec<_>>();
+        rebuilt(&store, &[], &with(&[1, 2, 4]));
+        assert_eq!(rebuilt(&store, &with(&[1, 2, 4]), &with(&[1, 2, 3, 4])), 1);
+        assert_eq!(rebuilt(&store, &with(&[1, 2, 3, 4]), &with(&[1, 3, 4])), 0);
+        assert_eq!(rebuilt(&store, &with(&[1, 3, 4]), &with(&[3, 4, 5])), 3);
+        // The last show goes: only Add Podcast is left.
+        assert_eq!(rebuilt(&store, &with(&[3, 4, 5]), &[]), 0);
+        assert_eq!(rebuilt(&store, &[], &with(&[7])), 1);
+    }
 }

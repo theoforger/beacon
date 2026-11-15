@@ -187,12 +187,24 @@ impl Library {
             .lock()
             .show(id)?
             .ok_or(LibraryError::ShowNotFound(id))?;
-        let feed = self.feeds.fetch(&show.feed_url).await?;
+        let have = self.lock().feed_validators(id)?;
+        let fetched = self.feeds.fetch_changed(&show.feed_url, &have).await?;
         let now = self.clock.now();
+        let Some((feed, validators)) = fetched else {
+            // The server's copy is the one stored: nothing to read.
+            self.lock().mark_refreshed(id, now)?;
+            if show.cover_path.is_none() {
+                self.cache_cover(id).await;
+            }
+            return Ok(SyncStats::default());
+        };
         let stats = {
             let mut store = self.lock();
             store.update_show(id, &feed.show, now)?;
-            store.sync_episodes(id, &feed.episodes, now)?
+            let stats = store.sync_episodes(id, &feed.episodes, now)?;
+            // Only now that its episodes are stored.
+            store.set_feed_validators(id, &validators)?;
+            stats
         };
         if feed.show.image_url != show.info.image_url || show.cover_path.is_none() {
             self.cache_cover(id).await;

@@ -154,3 +154,4 @@ Map every mockup element to a stock libadwaita widget first. A custom widget nee
 - `ui/show_page/` gained `hero.rs`, `search.rs`, `title.rs` and `preview_data.rs`; `ui/add_page/` gained `directory_row.rs`; `ui/widgets/` gained the episode and chapter lists, covers and their cache, the play button, the filter button, the selection bar and the feed picker.
 - `ui/dialogs/confirm.rs`: the alert every confirmation uses.
 - `Library::refresh_all` returns `Result<RefreshSummary, StoreError>`; a library that cannot be read is a store error, not a failed show.
+- Performance sweep (2026-11-14; `docs/decisions.md`): migrations 005 (partial indexes for the counts, Favorites and Downloaded) and 006 (each feed's `ETag` and `Last-Modified`); `FeedClient::fetch_changed` and `Library::refresh` skip a feed the server says has not changed; the store keeps its statements compiled; `shows_grid.rs` replaces only changed tiles.

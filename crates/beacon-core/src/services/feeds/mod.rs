@@ -7,6 +7,8 @@ pub mod chapters;
 mod namespaces;
 pub mod time;
 
+use reqwest::StatusCode;
+use reqwest::header::{ETAG, IF_MODIFIED_SINCE, IF_NONE_MATCH, LAST_MODIFIED};
 use rss::{Channel, Item};
 use url::Url;
 
@@ -14,6 +16,15 @@ use self::namespaces::{Extensions, PODCAST, PSC};
 use self::time::{parse_date, parse_npt};
 use crate::error::FeedError;
 use crate::model::{Chapter, Enclosure, EpisodeInfo, ParsedEpisode, ParsedFeed, Season, ShowInfo};
+
+/// What a server said identifies the copy of a feed it sent: its `ETag` and
+/// `Last-Modified` headers, as sent. Sent back, they let the server answer
+/// that the feed has not changed instead of sending it again.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Validators {
+    pub etag: Option<String>,
+    pub last_modified: Option<String>,
+}
 
 #[derive(Debug, Clone)]
 pub struct FeedClient {
@@ -29,19 +40,58 @@ impl FeedClient {
         parse_feed(&self.get(url).await?)
     }
 
+    /// Fetch and parse the feed at `url` unless it is still the copy `have`
+    /// identifies: `None` when the server says so (304 Not Modified), having
+    /// sent nothing to download or parse. Otherwise the feed, and what
+    /// identifies this copy of it.
+    pub async fn fetch_changed(
+        &self,
+        url: &Url,
+        have: &Validators,
+    ) -> Result<Option<(ParsedFeed, Validators)>, FeedError> {
+        let mut request = self.http.get(url.clone());
+        if let Some(etag) = &have.etag {
+            request = request.header(IF_NONE_MATCH, etag);
+        }
+        if let Some(modified) = &have.last_modified {
+            request = request.header(IF_MODIFIED_SINCE, modified);
+        }
+        let response = request.send().await?;
+        let status = response.status();
+        if status == StatusCode::NOT_MODIFIED {
+            return Ok(None);
+        }
+        if !status.is_success() {
+            return Err(FeedError::Status(status.as_u16()));
+        }
+        let header = |name| {
+            response
+                .headers()
+                .get(name)
+                .and_then(|value| value.to_str().ok())
+                .map(str::to_owned)
+        };
+        let validators = Validators {
+            etag: header(ETAG),
+            last_modified: header(LAST_MODIFIED),
+        };
+        let feed = parse_feed(&response.bytes().await?)?;
+        Ok(Some((feed, validators)))
+    }
+
     /// Fetch and parse an episode's Podcasting 2.0 JSON chapters.
     pub async fn fetch_chapters(&self, url: &Url) -> Result<Vec<Chapter>, FeedError> {
         chapters::parse(&self.get(url).await?)
     }
 
     /// The body at `url`, when the server answers with success.
-    async fn get(&self, url: &Url) -> Result<Vec<u8>, FeedError> {
+    async fn get(&self, url: &Url) -> Result<impl std::ops::Deref<Target = [u8]>, FeedError> {
         let response = self.http.get(url.clone()).send().await?;
         let status = response.status();
         if !status.is_success() {
             return Err(FeedError::Status(status.as_u16()));
         }
-        Ok(response.bytes().await?.to_vec())
+        Ok(response.bytes().await?)
     }
 }
 
