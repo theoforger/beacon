@@ -23,7 +23,7 @@ use crate::navigation::Location;
 use crate::ui::content::Content;
 use crate::ui::details_pane::DetailsPane;
 use crate::ui::dialogs::about;
-use crate::ui::player_bar::{PlayerBar, PlayerBarInput};
+use crate::ui::player_bar::{PlayerBar, PlayerBarInput, PlayerBarOutput};
 use crate::ui::sidebar::{Sidebar, SidebarOutput};
 use crate::ui::{errors, labels};
 
@@ -188,7 +188,8 @@ impl App {
 }
 
 /// The window's actions: About, Preferences, Search, Back, Refresh Feeds,
-/// the details pane, and Import and Export Subscriptions. Returns Refresh
+/// the details pane, the player bar's Play or Pause (for its shortcut), and
+/// Import and Export Subscriptions. Returns Refresh
 /// Feeds, Import and Export, which are unavailable without a library (and
 /// Export without shows).
 fn add_actions(
@@ -215,6 +216,7 @@ fn add_actions(
         message("back", || AppMsg::GoBack),
         message("details", || AppMsg::ToggleDetails),
         message("preferences", || AppMsg::Preferences),
+        message("play-pause", || AppMsg::Bar(PlayerBarOutput::PlayPause)),
     ]);
     let refresh = gio::SimpleAction::new("refresh", None);
     let s = sender.clone();
@@ -227,10 +229,53 @@ fn add_actions(
         root.add_action(&action);
         action
     };
+    add_skip_shortcuts(root, sender);
     let import = opml("import", || opml::OpmlMsg::Import);
     let export = opml("export", || opml::OpmlMsg::Export);
     (refresh, import, export)
 }
+
+/// Ctrl+Left goes back 10 seconds and Ctrl+Right forward 30, as in GNOME
+/// Podcasts, and Shift+Ctrl+Right plays the next episode (the HIG's
+/// Shift+Ctrl for extending a function). Not app accelerators, which GTK
+/// runs before the focused widget: a text field keeps them, to move and
+/// select by word. Caught before a list sees them, since a list moves its
+/// focus with them.
+fn add_skip_shortcuts(root: &adw::ApplicationWindow, sender: &AppSender) {
+    let shortcuts = gtk::ShortcutController::new();
+    shortcuts.set_propagation_phase(gtk::PropagationPhase::Capture);
+    for trigger in [SKIP_BACK, SKIP_FORWARD, NEXT_EPISODE] {
+        let s = sender.clone();
+        let callback = gtk::CallbackAction::new(move |widget, _| {
+            let typing = widget
+                .root()
+                .and_then(|root| root.focus())
+                .is_some_and(|focus| focus.is::<gtk::Text>());
+            if typing {
+                return glib::Propagation::Proceed;
+            }
+            s.input(AppMsg::Bar(match trigger {
+                SKIP_BACK => PlayerBarOutput::SkipBack,
+                SKIP_FORWARD => PlayerBarOutput::SkipForward,
+                _ => PlayerBarOutput::Next,
+            }));
+            glib::Propagation::Stop
+        });
+        shortcuts.add_shortcut(gtk::Shortcut::new(
+            gtk::ShortcutTrigger::parse_string(trigger),
+            Some(callback),
+        ));
+    }
+    root.add_controller(shortcuts);
+}
+
+/// The window's playback keys, also listed in `data/shortcuts-dialog.ui`.
+pub(crate) const SKIP_BACK: &str = "<Control>Left";
+pub(crate) const SKIP_FORWARD: &str = "<Control>Right";
+pub(crate) const NEXT_EPISODE: &str = "<Shift><Control>Right";
+/// All three, for the tests.
+#[cfg(test)]
+pub(crate) const PLAYBACK_KEYS: [&str; 3] = [SKIP_BACK, SKIP_FORWARD, NEXT_EPISODE];
 
 /// The main view: sidebar, content and details. `build_frame` sets it into
 /// the window's frame, inside the toasts.

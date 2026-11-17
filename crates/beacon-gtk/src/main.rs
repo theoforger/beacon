@@ -54,6 +54,22 @@ fn setup_gettext() {
     }
 }
 
+/// Every action with a shortcut, and its keys. Each is listed in
+/// `data/shortcuts-dialog.ui` (checked by a test). Ctrl+Space plays and
+/// pauses, as in GNOME Podcasts. Ctrl+Left, Ctrl+Right and Shift+Ctrl+Right
+/// (skips and Next Episode) are the window's own (`app::setup`), so text
+/// fields keep them.
+const ACCELS: &[(&str, &[&str])] = &[
+    ("app.quit", &["<Control>q"]),
+    ("window.close", &["<Control>w"]),
+    ("win.search", &["<Control>f"]),
+    ("win.back", &["<Alt>Left", "Back"]),
+    ("win.refresh", &["<Control>r", "F5"]),
+    ("win.details", &["F9"]),
+    ("win.preferences", &["<Control>comma"]),
+    ("win.play-pause", &["<Control>space"]),
+];
+
 fn setup_app_actions(app: &adw::Application) {
     let quit = gio::ActionEntry::builder("quit")
         // Closing each window, rather than quitting outright, saves the
@@ -66,11 +82,41 @@ fn setup_app_actions(app: &adw::Application) {
         .build();
     app.add_action_entries([quit]);
 
-    app.set_accels_for_action("app.quit", &["<Control>q"]);
-    app.set_accels_for_action("window.close", &["<Control>w"]);
-    app.set_accels_for_action("win.search", &["<Control>f"]);
-    app.set_accels_for_action("win.back", &["<Alt>Left", "Back"]);
-    app.set_accels_for_action("win.refresh", &["<Control>r", "F5"]);
-    app.set_accels_for_action("win.details", &["F9"]);
-    app.set_accels_for_action("win.preferences", &["<Control>comma"]);
+    for (action, accels) in ACCELS {
+        app.set_accels_for_action(action, accels);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ACCELS;
+    use crate::app::PLAYBACK_KEYS;
+
+    const DIALOG: &str = include_str!("../../../data/shortcuts-dialog.ui");
+
+    #[test]
+    fn every_shortcut_is_in_the_shortcuts_dialog() {
+        for (action, _) in ACCELS {
+            let property = format!("<property name=\"action-name\">{action}</property>");
+            assert!(DIALOG.contains(&property), "{action} is missing");
+        }
+        for accel in PLAYBACK_KEYS {
+            let escaped = accel.replace('<', "&lt;").replace('>', "&gt;");
+            let property = format!("<property name=\"accelerator\">{escaped}</property>");
+            assert!(DIALOG.contains(&property), "{accel} is missing");
+        }
+    }
+
+    #[test]
+    fn no_key_is_taken_twice() {
+        let mut seen = Vec::new();
+        let playback: &[&str] = &PLAYBACK_KEYS;
+        for accels in ACCELS.iter().map(|(_, accels)| *accels).chain([playback]) {
+            for accel in accels {
+                let key = accel.to_lowercase();
+                assert!(!seen.contains(&key), "{accel} is taken twice");
+                seen.push(key);
+            }
+        }
+    }
 }

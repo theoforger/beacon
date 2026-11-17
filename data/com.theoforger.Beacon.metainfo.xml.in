@@ -8,7 +8,16 @@
   <name>Beacon</name>
   <summary>Listen to podcasts</summary>
   <description>
-    <p>Beacon is a podcast app for GNOME. Subscribe to shows, keep a queue of episodes and pick up where you left off.</p>
+    <p>Beacon keeps your podcasts in one place. Subscribe from Apple's podcast directory or any RSS feed, see at a glance what is new across your shows, and line up episodes in a queue that carries on by itself.</p>
+    <ul>
+      <li>Find shows in Apple's podcast directory, or paste a feed address</li>
+      <li>See new episodes from all your shows, grouped by day</li>
+      <li>Queue episodes, then play on through the rest of the list</li>
+      <li>Pick up where you left off, with chapters, playback speed and a sleep timer</li>
+      <li>Download episodes for offline listening, and clear out old ones automatically</li>
+      <li>Keep subscriptions and progress in sync through Nextcloud</li>
+      <li>Import and export your subscriptions as OPML</li>
+    </ul>
   </description>
 
   <developer id="com.theoforger">
@@ -39,7 +48,7 @@
   <releases>
     <release version="0.1.0" date="2026-10-28">
       <description>
-        <p>Project setup.</p>
+        <p>The first release of Beacon. Subscribe to shows from Apple's podcast directory or by feed address, follow new episodes, keep a queue, and download episodes to play offline. Subscriptions and progress can sync with Nextcloud, and subscriptions move in and out as OPML.</p>
       </description>
     </release>
   </releases>

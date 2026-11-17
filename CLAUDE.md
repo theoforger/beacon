@@ -4,7 +4,7 @@ A podcast app for GNOME. Rust, gtk4-rs and libadwaita-rs (GTK 4.24, libadwaita 1
 
 - `MILESTONES.md`: milestone checklist; tick items as they land.
 - `docs/architecture.md`: target layout, views and the widget map, plus what is built. `docs/testing.md`: test strategy. `docs/specs/`: feature specs (OPML, Add page and iTunes, auto-delete, sync).
-- `docs/decisions.md`: every crate and custom widget, with the reason, plus planned crates. `docs/hig-checklist.md`: the HIG gate. `docs/design/`: the mockup.
+- `docs/decisions.md`: every crate and custom widget, with the reason, plus planned crates. `docs/hig-checklist.md`: the HIG gate. `docs/design/`: the mockup. `docs/flathub.md`: the Flathub submission checklist, what is ready and what is left.
 
 ## Commands
 

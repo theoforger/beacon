@@ -18,6 +18,8 @@ mod opml;
 mod playback;
 mod sender;
 mod setup;
+#[cfg(test)]
+pub(crate) use setup::PLAYBACK_KEYS;
 mod sync;
 mod window;
 

@@ -340,11 +340,11 @@ A milestone is finished when its deliverables are done and its own **exit gate**
 ### Deliverables
 
 - [ ] Full accessibility and translation audit (Orca, keyboard, large text at 360px, media keys): every row of the Manual accessibility checks table in `docs/hig-reviews/pending-screenshots.md`, checked, fixed where needed and cleared
-- [ ] Shortcuts: Ctrl+F, F9 (details pane, since 2026-11-08), F10 (main menu), all listed in `shortcuts-dialog.ui`
+- [x] Shortcuts: Ctrl+F, F9 (details pane, since 2026-11-08), F10 (main menu), and playback (Ctrl+Space, Ctrl+Left, Ctrl+Right, Shift+Ctrl+Right; added 2026-11-15), all listed in `shortcuts-dialog.ui`
 - [ ] Final app icon and symbolic icon (replacing the placeholders)
-- [ ] Metainfo: screenshots, branding colours, release notes, real URLs
-- [ ] Review sandbox permissions; portals only for file access
-- [ ] Walk through the Flathub submission checklist and record the result
+- [ ] Metainfo: screenshots, branding colours, release notes, real URLs (release notes, description and URLs done 2026-11-15; branding waits for the icon, screenshots for a real GNOME session, see `docs/flathub.md`)
+- [x] Review sandbox permissions; portals only for file access (unchanged, 2026-11-15; `docs/decisions.md`)
+- [x] Walk through the Flathub submission checklist and record the result (`docs/flathub.md`, 2026-11-15)
 
 ### Tests
 
