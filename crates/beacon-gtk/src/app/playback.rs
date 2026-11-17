@@ -131,14 +131,22 @@ pub(super) fn watch_network(sender: &AppSender) {
 }
 
 /// The address to play an episode from: its download if it has one, or its
-/// enclosure.
+/// enclosure, if that is on the web. The player opens whatever address it
+/// is given, files and devices included, and a feed could name any; feeds
+/// are read without such addresses now, but a library may hold one from
+/// before.
 fn source(episode: &Episode) -> Option<String> {
     if let Some(path) = &episode.state.download_path
         && path.exists()
     {
         return glib::filename_to_uri(path, None).ok().map(String::from);
     }
-    episode.info.enclosure.as_ref().map(|e| e.url.to_string())
+    episode
+        .info
+        .enclosure
+        .as_ref()
+        .filter(|e| beacon_core::services::is_web_url(&e.url))
+        .map(|e| e.url.to_string())
 }
 
 /// Where the episode last played comes back in the bar at launch: where it
@@ -554,6 +562,27 @@ mod tests {
         episode.state.played = false;
         episode.info.enclosure = None;
         assert_eq!(restored_position(&episode), None, "nothing to play");
+    }
+
+    #[test]
+    fn only_a_web_enclosure_is_played() {
+        let mut episode = item().episode;
+        let enclosure = |url: &str| {
+            Some(Enclosure {
+                url: url.parse().unwrap(),
+                mime_type: None,
+                length: None,
+            })
+        };
+        episode.info.enclosure = enclosure("https://example.com/1.mp3");
+        assert_eq!(
+            source(&episode).as_deref(),
+            Some("https://example.com/1.mp3")
+        );
+        for other in ["file:///etc/passwd", "v4l2:///dev/video0"] {
+            episode.info.enclosure = enclosure(other);
+            assert_eq!(source(&episode), None, "{other}");
+        }
     }
 
     #[test]

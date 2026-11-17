@@ -46,7 +46,7 @@ impl ShowPage {
         // the library to play, open or change.
         let rows = RowSetup {
             on_action: Rc::new({
-                let output = output.clone();
+                let output = output;
                 move |item, action| {
                     if library {
                         output.emit(ShowPageOutput::Action(Box::new(item.clone()), action));
@@ -153,7 +153,7 @@ impl ShowPage {
             }
         });
         let search = ShowSearch::new({
-            let (output, page) = (output.clone(), page.clone());
+            let (output, page) = (output.clone(), page);
             move |query| {
                 let show = page
                     .upgrade()

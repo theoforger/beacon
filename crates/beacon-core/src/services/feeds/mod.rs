@@ -16,6 +16,14 @@ use self::namespaces::{Extensions, PODCAST, PSC};
 use self::time::{parse_date, parse_npt};
 use crate::error::FeedError;
 use crate::model::{Chapter, Enclosure, EpisodeInfo, ParsedEpisode, ParsedFeed, Season, ShowInfo};
+use crate::services::{read_body, web_url as url};
+
+/// The largest feed read. The largest real ones, daily shows with years of
+/// full show notes, run to a few tens of megabytes.
+const FEED_LIMIT: usize = 64 * 1024 * 1024;
+
+/// The largest chapters file read: a real one is a few kilobytes.
+const CHAPTERS_LIMIT: usize = 4 * 1024 * 1024;
 
 /// What a server said identifies the copy of a feed it sent: its `ETag` and
 /// `Last-Modified` headers, as sent. Sent back, they let the server answer
@@ -37,7 +45,7 @@ impl FeedClient {
     }
 
     pub async fn fetch(&self, url: &Url) -> Result<ParsedFeed, FeedError> {
-        parse_feed(&self.get(url).await?)
+        parse_feed(&self.get(url, FEED_LIMIT).await?)
     }
 
     /// Fetch and parse the feed at `url` unless it is still the copy `have`
@@ -75,23 +83,24 @@ impl FeedClient {
             etag: header(ETAG),
             last_modified: header(LAST_MODIFIED),
         };
-        let feed = parse_feed(&response.bytes().await?)?;
+        let feed = parse_feed(&read_body(response, FEED_LIMIT).await?)?;
         Ok(Some((feed, validators)))
     }
 
     /// Fetch and parse an episode's Podcasting 2.0 JSON chapters.
     pub async fn fetch_chapters(&self, url: &Url) -> Result<Vec<Chapter>, FeedError> {
-        chapters::parse(&self.get(url).await?)
+        chapters::parse(&self.get(url, CHAPTERS_LIMIT).await?)
     }
 
-    /// The body at `url`, when the server answers with success.
-    async fn get(&self, url: &Url) -> Result<impl std::ops::Deref<Target = [u8]>, FeedError> {
+    /// The body at `url`, up to `limit` bytes, when the server answers with
+    /// success.
+    async fn get(&self, url: &Url, limit: usize) -> Result<Vec<u8>, FeedError> {
         let response = self.http.get(url.clone()).send().await?;
         let status = response.status();
         if !status.is_success() {
             return Err(FeedError::Status(status.as_u16()));
         }
-        Ok(response.bytes().await?)
+        Ok(read_body(response, limit).await?)
     }
 }
 
@@ -197,10 +206,6 @@ fn non_empty(value: Option<&str>) -> Option<String> {
         .map(str::trim)
         .filter(|v| !v.is_empty())
         .map(str::to_owned)
-}
-
-fn url(value: Option<&str>) -> Option<Url> {
-    Url::parse(value?.trim()).ok()
 }
 
 #[cfg(test)]

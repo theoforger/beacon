@@ -71,17 +71,30 @@ pub fn markup(description: &str) -> String {
         return out.finish();
     }
     let fragment = Html::parse_fragment(description);
-    children(fragment.root_element(), &mut out, false);
+    children(fragment.root_element(), &mut out, false, 0);
     out.finish()
 }
 
-fn children(parent: ElementRef<'_>, out: &mut Markup, in_link: bool) {
+/// How deep in a description's elements formatting is still read. Feeds
+/// are anyone's to write, and the walk below calls itself once per level:
+/// past this depth an element gives only its text, so nesting cannot run
+/// the stack out. Real descriptions nest a handful deep.
+const MAX_DEPTH: usize = 64;
+
+fn children(parent: ElementRef<'_>, out: &mut Markup, in_link: bool, depth: usize) {
+    if depth >= MAX_DEPTH {
+        // Not recursive: `text` walks the tree below in a loop.
+        for text in parent.text() {
+            out.text(text, in_link);
+        }
+        return;
+    }
     for child in parent.children() {
         match child.value() {
             Node::Text(text) => out.text(text, in_link),
             Node::Element(_) => {
                 if let Some(element) = ElementRef::wrap(child) {
-                    element_markup(element, out, in_link);
+                    element_markup(element, out, in_link, depth + 1);
                 }
             }
             _ => {}
@@ -89,40 +102,40 @@ fn children(parent: ElementRef<'_>, out: &mut Markup, in_link: bool) {
     }
 }
 
-fn element_markup(element: ElementRef<'_>, out: &mut Markup, in_link: bool) {
+fn element_markup(element: ElementRef<'_>, out: &mut Markup, in_link: bool, depth: usize) {
     match element.value().name() {
         "script" | "style" | "head" | "title" => {}
         "a" => match element.value().attr("href").map(str::trim) {
             Some(href) if !in_link && is_safe_link(href) => {
                 out.open(&format!("<a href=\"{}\">", escape(href)));
-                children(element, out, true);
+                children(element, out, true, depth);
                 out.close("</a>");
             }
-            _ => children(element, out, in_link),
+            _ => children(element, out, in_link, depth),
         },
         "b" | "strong" => {
             out.open("<b>");
-            children(element, out, in_link);
+            children(element, out, in_link, depth);
             out.close("</b>");
         }
         "i" | "em" => {
             out.open("<i>");
-            children(element, out, in_link);
+            children(element, out, in_link, depth);
             out.close("</i>");
         }
         "br" => out.line(),
         "li" => {
             out.line();
             out.text("• ", true);
-            children(element, out, in_link);
+            children(element, out, in_link, depth);
             out.line();
         }
         "p" | "div" | "ul" | "ol" | "blockquote" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
             out.paragraph();
-            children(element, out, in_link);
+            children(element, out, in_link, depth);
             out.paragraph();
         }
-        _ => children(element, out, in_link),
+        _ => children(element, out, in_link, depth),
     }
 }
 
@@ -284,6 +297,17 @@ mod tests {
             markup("First line\nSecond <3 & https://a.example/p"),
             "First line\nSecond &lt;3 &amp; <a href=\"https://a.example/p\">https://a.example/p</a>"
         );
+    }
+
+    #[test]
+    fn markup_survives_deeply_nested_html() {
+        // A feed is anyone's to write: nesting must not run the stack out.
+        let deep = format!("{}text{}", "<b>".repeat(100_000), "</b>".repeat(100_000));
+        let out = markup(&deep);
+        assert!(out.contains("text"), "the text is kept");
+        let (open, close) = (out.matches("<b>").count(), out.matches("</b>").count());
+        assert_eq!(open, close, "every tag opened is closed");
+        assert!(open <= MAX_DEPTH);
     }
 
     #[test]

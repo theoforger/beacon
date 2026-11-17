@@ -85,7 +85,8 @@ Map every mockup element to a stock libadwaita widget first. A custom widget nee
 - `model/`: `Show` and `Episode` (database identity plus the listener's state) wrap `ShowInfo` and `EpisodeInfo` (what the feed says). Also `Season`, `Enclosure`, `Chapter`, `ParsedFeed`.
 - `store/`: `Store` over SQLite. Migrations in `store/migrations/`, applied in order by `store::migrate` and counted in `PRAGMA user_version`. Tables `shows`, `episodes` (unique on show and GUID, with the listener's state columns), `chapters`, `queue`, plus FTS5 tables `shows_fts` and `episodes_fts` kept in sync by triggers. `sync_episodes` inserts new episodes and updates metadata of known ones in one transaction, never touching state.
 - `services/feeds/`: `FeedClient` fetches; `parse_feed` reads RSS 2.0 with the iTunes, Podcasting 2.0 and Podlove Simple Chapters namespaces (`rss` crate). `time.rs` parses durations and loose `<pubDate>` values.
-- `services/covers.rs`: `CoverCache` keyed by the SHA-256 of the image URL; writes through a `.part` file.
+- `services/covers.rs`: `CoverCache` keyed by the SHA-256 of the image URL; writes through a `.part` file of each write's own.
+- `services/mod.rs`: the HTTP clients, `read_body` (every answer read into memory comes through it, up to a size limit) and `web_url` (the only addresses read from a feed are `http` and `https`).
 - `services/library.rs`: `Library` ties them together. `subscribe` and `refresh` fetch without holding the store lock, then write. Time comes from an injected `Clock`.
 - Errors: `FeedError`, `StoreError`, `CoverError`, `LibraryError` (`error.rs`).
 

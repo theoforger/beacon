@@ -199,7 +199,7 @@ impl App {
     }
 
     /// The Sync page for Preferences, showing the account as it is now.
-    pub(super) fn sync_page(&mut self) -> SyncPage {
+    pub(super) fn sync_page(&self) -> SyncPage {
         let page = SyncPage::default();
         let sender = self.sender.clone();
         page.connect_output(move |output| sender.input(AppMsg::Sync(SyncMsg::Page(output))));

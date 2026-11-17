@@ -3,6 +3,7 @@
 //! Typed errors. The UI turns these into toasts or status pages.
 
 use crate::model::ShowId;
+use crate::services::BodyError;
 
 #[derive(Debug, thiserror::Error)]
 pub enum FeedError {
@@ -30,8 +31,50 @@ pub enum CoverError {
     Network(#[from] reqwest::Error),
     #[error("the server answered with HTTP status {0}")]
     Status(u16),
+    #[error("the cover is larger than {0} bytes")]
+    TooLarge(usize),
     #[error("could not save the cover: {0}")]
     Io(#[from] std::io::Error),
+}
+
+// An answer too large to read is one that cannot be read: each service
+// reports it as it reports an answer it cannot parse, with the size in the
+// text for the log.
+
+impl From<BodyError> for FeedError {
+    fn from(err: BodyError) -> Self {
+        match err {
+            BodyError::Network(err) => Self::Network(err),
+            BodyError::TooLarge(_) => Self::Parse(err.to_string()),
+        }
+    }
+}
+
+impl From<BodyError> for CoverError {
+    fn from(err: BodyError) -> Self {
+        match err {
+            BodyError::Network(err) => Self::Network(err),
+            BodyError::TooLarge(limit) => Self::TooLarge(limit),
+        }
+    }
+}
+
+impl From<BodyError> for SyncError {
+    fn from(err: BodyError) -> Self {
+        match err {
+            BodyError::Network(err) => Self::Network(err),
+            BodyError::TooLarge(_) => Self::Parse(err.to_string()),
+        }
+    }
+}
+
+impl From<BodyError> for ItunesError {
+    fn from(err: BodyError) -> Self {
+        match err {
+            BodyError::Network(err) => Self::Network(err),
+            BodyError::TooLarge(_) => Self::Parse(err.to_string()),
+        }
+    }
 }
 
 #[derive(Debug, thiserror::Error)]

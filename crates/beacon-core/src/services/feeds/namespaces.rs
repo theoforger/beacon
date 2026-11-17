@@ -9,11 +9,10 @@
 
 use std::collections::BTreeMap;
 
-use rss::extension::{Extension, ExtensionMap};
-use url::Url;
-
 use super::time::parse_npt;
 use crate::model::Chapter;
+use crate::services::web_url;
+use rss::extension::{Extension, ExtensionMap};
 
 pub const PSC: &str = "http://podlove.org/simple-chapters";
 pub const PODCAST: &str = "https://podcastindex.org/namespace/1.0";
@@ -57,8 +56,8 @@ pub fn psc_chapters(element: &Extension) -> Vec<Chapter> {
                     .get("title")
                     .map(|t| t.trim().to_owned())
                     .unwrap_or_default(),
-                url: c.attrs.get("href").and_then(|u| Url::parse(u).ok()),
-                image_url: c.attrs.get("image").and_then(|u| Url::parse(u).ok()),
+                url: web_url(c.attrs.get("href").map(String::as_str)),
+                image_url: web_url(c.attrs.get("image").map(String::as_str)),
             })
         })
         .collect();

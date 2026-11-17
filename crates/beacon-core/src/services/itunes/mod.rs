@@ -15,6 +15,7 @@ use serde::Deserialize;
 use url::Url;
 
 use crate::error::ItunesError;
+use crate::services::{read_body, web_url};
 
 mod limiter;
 mod storefronts;
@@ -28,6 +29,9 @@ pub const LOOKUP_URL: &str = "https://itunes.apple.com/lookup";
 pub const RESULT_LIMIT: u32 = 25;
 /// How long results are kept: Apple serves them with a day's `max-age`.
 pub const CACHE_FOR: Duration = Duration::from_secs(24 * 60 * 60);
+/// The largest answer read: 25 results are a few tens of kilobytes.
+const ANSWER_LIMIT: usize = 4 * 1024 * 1024;
+
 /// Searches kept at most; the oldest goes first.
 const CACHE_SIZE: usize = 64;
 /// The store searched when neither the setting nor the locale names one.
@@ -142,11 +146,6 @@ struct RawResult {
     track_count: Option<u32>,
     release_date: Option<String>,
     collection_view_url: Option<String>,
-}
-
-fn web_url(text: Option<&str>) -> Option<Url> {
-    let url = Url::parse(text?.trim()).ok()?;
-    matches!(url.scheme(), "http" | "https").then_some(url)
 }
 
 fn non_empty(text: Option<String>) -> Option<String> {
@@ -314,7 +313,7 @@ impl ItunesClient {
             400 => return Err(ItunesError::NoStore(country.to_owned())),
             _ => return Err(ItunesError::Status(status)),
         }
-        let shows = parse_results(&response.bytes().await?)?;
+        let shows = parse_results(&read_body(response, ANSWER_LIMIT).await?)?;
         self.state().keep(key, &shows, Instant::now());
         Ok(shows)
     }

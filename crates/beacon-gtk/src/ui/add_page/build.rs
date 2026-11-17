@@ -79,7 +79,7 @@ impl AddPage {
             .css_classes(["suggested-action"])
             .build();
         add.connect_clicked({
-            let input = input.clone();
+            let input = input;
             move |_| input(AddPageInput::AddFeed)
         });
         let feed_row = adw::ActionRow::builder()

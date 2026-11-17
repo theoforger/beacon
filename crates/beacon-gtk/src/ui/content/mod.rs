@@ -139,7 +139,7 @@ impl Content {
         }
         let add_page = directory::add_page(&output);
         let new_filter = page_filters::FilterButton::new({
-            let input = input.clone();
+            let input = input;
             move |choice| input(ContentInput::ChooseNew(choice))
         });
         new_filter.widget().set_visible(false);

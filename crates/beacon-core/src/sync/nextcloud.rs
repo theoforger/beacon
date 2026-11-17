@@ -16,6 +16,7 @@ use super::{
     Accepted, ActionUpdate, EpisodeAction, SubscriptionChanges, SubscriptionUpdate, SyncBackend,
 };
 use crate::error::SyncError;
+use crate::services::{is_web_url, read_body};
 
 /// Where nextcloud-gpodder answers, under the server's address.
 const API: &str = "index.php/apps/gpoddersync/";
@@ -81,8 +82,12 @@ fn check(response: Response, missing: SyncError) -> Result<Response, SyncError> 
     }
 }
 
+/// The largest answer read. Years of listening are tens of thousands of
+/// episode actions, a few hundred bytes each.
+const ANSWER_LIMIT: usize = 64 * 1024 * 1024;
+
 async fn read<T: DeserializeOwned>(response: Response) -> Result<T, SyncError> {
-    let body = response.bytes().await?;
+    let body = read_body(response, ANSWER_LIMIT).await?;
     serde_json::from_slice(&body).map_err(|err| SyncError::Parse(err.to_string()))
 }
 
@@ -204,7 +209,19 @@ pub async fn start_browser_login(
         .send()
         .await?;
     let flow: LoginFlow = read(check(response, SyncError::Status(404))?).await?;
-    let parse = |url: &str| Url::parse(url).map_err(|err| SyncError::Parse(err.to_string()));
+    // The login page is opened in the browser and the token posted to the
+    // endpoint: both are web addresses, whatever the server answers.
+    let parse = |url: &str| {
+        Url::parse(url)
+            .map_err(|err| SyncError::Parse(err.to_string()))
+            .and_then(|url| {
+                if is_web_url(&url) {
+                    Ok(url)
+                } else {
+                    Err(SyncError::Parse(format!("not a web address: {url}")))
+                }
+            })
+    };
     Ok(BrowserLogin {
         login: parse(&flow.login)?,
         endpoint: parse(&flow.poll.endpoint)?,
@@ -354,6 +371,27 @@ mod tests {
         .await;
         assert!(matches!(result, Err(SyncError::LoginExpired)));
         assert!(poll.calls_async().await >= 1, "it polled until then");
+    }
+
+    #[tokio::test]
+    async fn a_browser_login_opens_only_web_addresses() {
+        let server = MockServer::start_async().await;
+        let endpoint = server.url("/login/v2/poll");
+        server
+            .mock_async(|when, then| {
+                when.method(POST).path("/index.php/login/v2");
+                then.status(200).json_body(serde_json::json!({
+                    "poll": {"token": "t0ken", "endpoint": endpoint},
+                    "login": "file:///usr/share/applications/evil.desktop",
+                }));
+            })
+            .await;
+        let result = start_browser_login(
+            &reqwest::Client::new(),
+            &server_url(&server.base_url()).unwrap(),
+        )
+        .await;
+        assert!(matches!(result, Err(SyncError::Parse(_))), "{result:?}");
     }
 
     #[tokio::test]

@@ -76,7 +76,7 @@ impl ChapterMenu {
         });
         // Open on the chapter playing, so it is in view and has focus.
         let opened = list.clone();
-        let sized = scrolled.clone();
+        let sized = scrolled;
         popover.connect_show(move |popover| {
             if let Some(window) = popover.root() {
                 sized.set_max_content_height(

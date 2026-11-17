@@ -1380,7 +1380,7 @@ fn probe(name: &str, widget: &gtk::Widget, widths: std::ops::RangeInclusive<i32>
     let work = Rc::new(std::cell::RefCell::new(Vec::new()));
     let mark = started.clone();
     let before_id = clock.connect_before_paint(move |_| mark.set(Some(std::time::Instant::now())));
-    let (mark, record) = (started.clone(), work.clone());
+    let (mark, record) = (started, work.clone());
     let after_id = clock.connect_after_paint(move |_| {
         if let Some(start) = mark.take() {
             record

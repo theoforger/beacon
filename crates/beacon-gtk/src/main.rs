@@ -40,6 +40,7 @@ fn main() {
 
 fn setup_gettext() {
     // SAFETY: called once at startup, before any other thread exists.
+    #[expect(unsafe_code, reason = "setlocale is unsafe only beside other threads")]
     unsafe {
         gettextrs::setlocale(LocaleCategory::LcAll, "");
     }

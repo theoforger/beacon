@@ -6,11 +6,10 @@
 
 use std::time::Duration;
 
-use serde::Deserialize;
-use url::Url;
-
 use crate::error::FeedError;
 use crate::model::Chapter;
+use crate::services::web_url;
+use serde::Deserialize;
 
 #[derive(Deserialize)]
 struct File {
@@ -45,8 +44,8 @@ pub fn parse(body: &[u8]) -> Result<Vec<Chapter>, FeedError> {
         .map(|entry| Chapter {
             start: Duration::from_secs_f64(entry.start_time),
             title: entry.title.unwrap_or_default(),
-            url: entry.url.and_then(|u| Url::parse(&u).ok()),
-            image_url: entry.img.and_then(|u| Url::parse(&u).ok()),
+            url: web_url(entry.url.as_deref()),
+            image_url: web_url(entry.img.as_deref()),
         })
         .collect();
     chapters.sort_by_key(|chapter| chapter.start);

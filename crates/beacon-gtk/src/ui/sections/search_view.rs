@@ -93,7 +93,7 @@ impl SearchView {
         // Rows name their show, as in the sections' own lists.
         let rows = RowSetup {
             on_action: Rc::new({
-                let output = output.clone();
+                let output = output;
                 let this = self.downgrade();
                 move |item, action| {
                     let Some(view) = this.upgrade() else {

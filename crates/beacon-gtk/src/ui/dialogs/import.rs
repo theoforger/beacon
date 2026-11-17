@@ -193,7 +193,7 @@ impl ImportDialog {
             }
         });
         self.connect_closed({
-            let output = output.clone();
+            let output = output;
             move |_| output.emit(ImportOutput::Closed)
         });
 

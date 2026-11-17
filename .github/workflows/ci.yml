@@ -7,6 +7,10 @@ on:
     branches: [main]
   pull_request:
 
+# The jobs only read the code; none needs to write to the repository.
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

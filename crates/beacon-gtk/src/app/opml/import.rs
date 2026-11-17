@@ -83,7 +83,7 @@ impl App {
     }
 
     /// Read `file` in the background.
-    pub(super) fn read_file(&mut self, file: &gio::File) {
+    pub(super) fn read_file(&self, file: &gio::File) {
         let (Some(library), Some(choosing)) = (self.library.clone(), &self.opml.choosing) else {
             return;
         };
@@ -170,8 +170,8 @@ impl App {
         let mut item = pick_item(feed);
         match result {
             Ok(preview) => {
-                item.title = preview.feed.show.title.clone();
-                item.cover = preview.cover.clone();
+                item.title.clone_from(&preview.feed.show.title);
+                item.cover.clone_from(&preview.cover);
                 if preview.subscribed.is_some() {
                     item.problem = Some(gettext("Already in your library"));
                 }

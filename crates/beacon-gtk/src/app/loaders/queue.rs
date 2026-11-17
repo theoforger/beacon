@@ -171,7 +171,7 @@ mod tests {
     fn next_plays_the_queue_then_the_rest_of_the_page() {
         let (store, show, ids, lists) = library();
         let source = Some(Source::Show(show));
-        let page: Vec<_> = ids.clone();
+        let page: Vec<_> = ids;
         // The newest playing: the next on its page follows.
         assert_eq!(
             title(next_item(&store, Some(page[0]), source, lists).unwrap()),

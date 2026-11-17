@@ -137,7 +137,7 @@ fn landing(slots: &[(f64, f64)], index: usize, dy: f64) -> usize {
     slots
         .iter()
         .position(|(top, height)| middle < top + height)
-        .unwrap_or(slots.len().saturating_sub(1))
+        .unwrap_or_else(|| slots.len().saturating_sub(1))
 }
 
 /// How far the row at `other` moves aside while the row at `index` is over

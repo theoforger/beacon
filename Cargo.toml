@@ -10,6 +10,24 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/theoforger/beacon"
 
+# Lints every crate takes (`[lints] workspace = true`), on top of clippy's
+# defaults. CI turns warnings into errors.
+[workspace.lints.rust]
+# The one exception, `setlocale` at startup, says why where it is.
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+# Copies and allocations nothing needs.
+assigning_clones = "warn"
+implicit_clone = "warn"
+inefficient_to_string = "warn"
+needless_collect = "warn"
+or_fun_call = "warn"
+redundant_clone = "warn"
+# Leftovers of debugging.
+dbg_macro = "warn"
+todo = "warn"
+
 # Dependencies are built optimised even in debug builds: unoptimised TLS, XML
 # and HTML parsing make the fast loop (`cargo run`) and the tests many times
 # slower than what ships, and they are compiled once.

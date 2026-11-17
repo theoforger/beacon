@@ -46,7 +46,7 @@ pub fn follow_scroll(
     });
     let measure_after_paint = {
         let (scrolled_weak, title) = (scrolled.downgrade(), title.downgrade());
-        let (bottom, check) = (bottom.clone(), check.clone());
+        let (bottom, check) = (bottom, check.clone());
         move |_: &gdk::FrameClock| {
             let (Some(scrolled), Some(title)) = (scrolled_weak.upgrade(), title.upgrade()) else {
                 return;

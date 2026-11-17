@@ -121,7 +121,7 @@ impl ExportDialog {
             move |_| output.emit(ExportOutput::Export(picker.selected()))
         });
         picker.connect_output({
-            let (title, export) = (title.clone(), export.clone());
+            let (title, export) = (title, export.clone());
             move |FeedPickerOutput::Selected(selected)| {
                 export.set_sensitive(!selected.is_empty());
                 title.set_subtitle(&selected_message(selected.len()));

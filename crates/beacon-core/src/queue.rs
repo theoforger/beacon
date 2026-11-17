@@ -57,7 +57,10 @@ pub struct UpNext {
 impl UpNext {
     /// The episode that plays when the playing one ends, or on Next.
     pub fn first(&self) -> Option<EpisodeId> {
-        self.queued.first().or(self.from_source.first()).copied()
+        self.queued
+            .first()
+            .or_else(|| self.from_source.first())
+            .copied()
     }
 }
 
