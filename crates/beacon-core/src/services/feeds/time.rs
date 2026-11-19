@@ -31,7 +31,9 @@ pub fn parse_npt(value: &str) -> Option<Duration> {
         }
         seconds = seconds.checked_mul(60)?.checked_add(part.parse().ok()?)?;
     }
-    Some(Duration::from_millis(seconds.checked_mul(1000)? + millis))
+    Some(Duration::from_millis(
+        seconds.checked_mul(1000)?.checked_add(millis)?,
+    ))
 }
 
 /// Parse a `<pubDate>`. RFC 2822 is the standard, but feeds also get the
@@ -64,7 +66,16 @@ mod tests {
 
     #[test]
     fn npt_rejects_garbage() {
-        for bad in ["", "abc", "1:2:3:4", "-5", "1:", "1.", "+3"] {
+        for bad in [
+            "",
+            "abc",
+            "1:2:3:4",
+            "-5",
+            "1:",
+            "1.",
+            "+3",
+            "18446744073709551.999",
+        ] {
             assert_eq!(parse_npt(bad), None, "{bad:?}");
         }
     }
