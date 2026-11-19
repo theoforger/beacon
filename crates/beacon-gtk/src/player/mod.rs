@@ -257,7 +257,15 @@ impl Player {
     }
 
     pub fn seek(&self, position: Duration) {
-        self.playing().play.seek(clock_time(position));
+        let to = clock_time(position);
+        // Still opening: the stream is not ready to seek, and once it is,
+        // this is where it goes rather than where it was opened at.
+        if let Ok(mut pending) = self.start.lock()
+            && pending.is_some()
+        {
+            *pending = Some(to);
+        }
+        self.playing().play.seek(to);
     }
 
     pub fn set_rate(&self, rate: f64) {

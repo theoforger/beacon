@@ -243,3 +243,26 @@ fn each_episode_opened_reports_what_it_holds() {
     run_until(&context, &events, held_whole);
     player.stop();
 }
+
+/// A seek made while the episode still opens wins over where it was
+/// opened to resume.
+#[test]
+fn a_seek_while_opening_replaces_the_resume_point() {
+    let context = glib::MainContext::new();
+    let _guard = context.acquire().unwrap();
+    let (player, events) = player(&context);
+    player.open_paused(&fixture_uri(), Duration::from_secs(20));
+    player.seek(Duration::from_secs(3));
+    run_until(&context, &events, held_whole);
+    player.play();
+    run_until(&context, &events, |e| {
+        matches!(e, PlayerEvent::State(PlaybackState::Playing))
+    });
+    settle(&context, 300);
+    let at = player.position().unwrap();
+    assert!(
+        at >= Duration::from_secs(3) && at < Duration::from_secs(10),
+        "at {at:?}"
+    );
+    player.stop();
+}
