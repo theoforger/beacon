@@ -498,6 +498,9 @@ impl App {
                 // rest of the list, carries on (as the mockup's `advance`).
                 let carry_on = !self.sleeps_at_end();
                 self.end_sleep_timer();
+                if !carry_on {
+                    self.clear_player();
+                }
                 let Some(when) = self.now() else {
                     return;
                 };
@@ -516,6 +519,17 @@ impl App {
                 }
                 toast(&self.widgets.toasts, &errors::playback(&err));
             }
+        }
+    }
+
+    /// Nothing plays and nothing follows: the bar and the narrow layout's
+    /// slim bar say so, its sheet closes, and what was preloaded goes.
+    pub(super) fn clear_player(&self) {
+        self.bar.send(PlayerBarInput::Episode(None));
+        self.sheet.set_open(false);
+        self.sheet.set_can_open(false);
+        if let Some(player) = &self.player {
+            player.preload(None);
         }
     }
 

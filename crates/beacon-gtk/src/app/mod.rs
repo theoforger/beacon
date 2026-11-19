@@ -268,11 +268,9 @@ impl App {
             }
             AppCommand::Refreshed(result, at_startup) => self.refreshed(result, at_startup),
             AppCommand::EpisodeCover(id, Some(path)) => self.episode_cover_arrived(id, path),
-            AppCommand::EpisodeCover(_, None)
-            | AppCommand::PlayNext(None)
-            | AppCommand::Restore(None) => {}
+            AppCommand::EpisodeCover(_, None) | AppCommand::Restore(None) => {}
             AppCommand::Restore(Some(item)) => self.restore(*item),
-            AppCommand::PlayNext(Some(item)) => self.play_episode(&item),
+            AppCommand::PlayNext(item) => self.next_found(item),
             AppCommand::DownloadsDeleted(result) => self.downloads_deleted(result),
             AppCommand::Downloaded(id, title, result) => self.downloaded(id, &title, result),
             AppCommand::Cleaned(result) => self.cleaned(result),

@@ -16,10 +16,29 @@ use super::loaders;
 use super::{App, AppCommand, AppMsg};
 use crate::player::PlaybackState;
 use crate::ui::details_pane::{DetailsPaneInput, DetailsPaneOutput};
+use crate::ui::models::EpisodeItem;
 use crate::ui::player_bar::{PlayerBarInput, PlayerBarOutput};
 
 /// How often the fade lowers the volume.
 const FADE_STEP: Duration = Duration::from_millis(100);
+
+/// What to do with the episode Next, or an episode's end, found to play.
+#[derive(Debug, PartialEq, Eq)]
+enum NextStep {
+    Play,
+    /// Nothing follows, and something still plays: leave it.
+    Nothing,
+    /// The episode ended and nothing follows: the player is empty.
+    Clear,
+}
+
+fn next_step(found: Option<EpisodeId>, playing: Option<EpisodeId>) -> NextStep {
+    match (found, playing) {
+        (Some(_), _) => NextStep::Play,
+        (None, Some(_)) => NextStep::Nothing,
+        (None, None) => NextStep::Clear,
+    }
+}
 
 /// The sleep timer as chosen, and when a timed one started.
 #[derive(Debug, Default)]
@@ -137,6 +156,16 @@ impl App {
         });
     }
 
+    /// What Next, or an episode's end, found to play.
+    pub(super) fn next_found(&mut self, item: Option<Box<EpisodeItem>>) {
+        let found = item.as_ref().map(|item| item.episode.id);
+        match (next_step(found, self.playing_id()), item) {
+            (NextStep::Play, Some(item)) => self.play_episode(&item),
+            (NextStep::Clear, _) => self.clear_player(),
+            _ => {}
+        }
+    }
+
     /// Fade out and pause once a timed sleep timer runs out.
     pub(super) fn check_sleep_timer(&mut self) {
         let due = match (self.sleep.timer.length(), self.sleep.since) {
@@ -209,5 +238,23 @@ impl App {
         self.bar.send(PlayerBarInput::Cover(id, path.clone()));
         self.media.set_cover(id, path.clone());
         self.details.send(DetailsPaneInput::EpisodeCover(id, path));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_episode_ending_with_nothing_after_empties_the_player() {
+        let (a, b) = (Some(EpisodeId(1)), Some(EpisodeId(2)));
+        assert_eq!(next_step(b, a), NextStep::Play);
+        assert_eq!(next_step(b, None), NextStep::Play, "after an episode's end");
+        assert_eq!(next_step(None, a), NextStep::Nothing, "Next, at the end");
+        assert_eq!(
+            next_step(None, None),
+            NextStep::Clear,
+            "ended, nothing after"
+        );
     }
 }
