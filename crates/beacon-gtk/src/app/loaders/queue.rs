@@ -6,7 +6,7 @@
 //! sort included, so what follows is what the user saw follow.
 
 use beacon_core::StoreError;
-use beacon_core::model::{EpisodeId, ShowPrefs};
+use beacon_core::model::{Episode, EpisodeId, ShowPrefs};
 use beacon_core::queue::{self, Source, UpNext};
 use beacon_core::store::Store;
 use chrono::{DateTime, Utc};
@@ -14,7 +14,7 @@ use chrono::{DateTime, Utc};
 use super::Context;
 use crate::navigation::Location;
 use crate::ui::labels;
-use crate::ui::models::{EpisodeItem, QueueData};
+use crate::ui::models::{EpisodeItem, QueueData, arrange};
 
 /// "Next from" shows this many of the source list, as the mockup does.
 pub(in crate::app) const FROM_SOURCE_SHOWN: usize = 10;
@@ -26,24 +26,48 @@ pub(in crate::app) struct Lists {
     pub new_prefs: ShowPrefs,
 }
 
-/// The ids of `source`'s list, in the order its view shows them.
-fn source_ids(store: &Store, source: Source, lists: Lists) -> Result<Vec<EpisodeId>, StoreError> {
+/// The ids of `source`'s list, in the order its view shows them, with
+/// `current` kept in its place even if the list's filters now leave it out:
+/// played to the end, it is no longer Unplayed, and what follows it is
+/// still what followed it.
+fn source_ids(
+    store: &Store,
+    context: &Context,
+    source: Source,
+    lists: Lists,
+    current: Option<EpisodeId>,
+) -> Result<Vec<EpisodeId>, StoreError> {
+    let kept =
+        |prefs: ShowPrefs, episode: &Episode| Some(episode.id) == current || prefs.accepts(episode);
     Ok(match source {
-        Source::New => super::new_items(store, lists.now, lists.new_prefs)?
-            .into_iter()
-            .map(|(_, item)| item.episode.id)
-            .collect(),
-        Source::Show(id) => match super::show_page(store, id, None)? {
-            Some(page) => match page.seasons {
-                Some(seasons) => seasons
+        Source::New => {
+            let unfiltered = ShowPrefs {
+                order: lists.new_prefs.order,
+                ..ShowPrefs::default()
+            };
+            super::new_items(store, lists.now, unfiltered)?
+                .into_iter()
+                .map(|(_, item)| item.episode)
+                .filter(|episode| kept(lists.new_prefs, episode))
+                .map(|episode| episode.id)
+                .collect()
+        }
+        Source::Show(id) => {
+            let prefs = store.show_prefs(id)?;
+            let episodes = store
+                .episodes(id)?
+                .into_iter()
+                .filter(|episode| kept(prefs, episode))
+                .collect();
+            match arrange(episodes, prefs, |e| context.item(e)) {
+                (Some(seasons), _) => seasons
                     .into_iter()
                     .flat_map(|s| s.episodes)
                     .map(|item| item.episode.id)
                     .collect(),
-                None => page.episodes.into_iter().map(|i| i.episode.id).collect(),
-            },
-            None => Vec::new(),
-        },
+                (None, items) => items.into_iter().map(|i| i.episode.id).collect(),
+            }
+        }
         Source::Favorites => store.favorite_episodes()?.iter().map(|e| e.id).collect(),
         Source::Downloaded => store.downloaded_episodes()?.iter().map(|e| e.id).collect(),
     })
@@ -57,7 +81,7 @@ fn up_next(
     lists: Lists,
 ) -> Result<UpNext, StoreError> {
     let source = match source {
-        Some(source) => source_ids(store, source, lists)?,
+        Some(source) => source_ids(store, context, source, lists, current)?,
         None => Vec::new(),
     };
     Ok(queue::up_next(context.queue(), &source, current))
@@ -200,5 +224,33 @@ mod tests {
             next_item(&store, Some(page[2]), source, lists).unwrap(),
             None
         );
+    }
+
+    /// Finishing an episode marks it played; a list showing only unplayed
+    /// ones carries on after it, not from its top.
+    #[test]
+    fn a_filtered_list_carries_on_after_an_episode_played_to_the_end() {
+        let (store, show, page, lists) = library();
+        let unplayed = ShowPrefs {
+            played: beacon_core::model::EpisodeFilter::Unplayed,
+            ..Default::default()
+        };
+        store.set_show_prefs(show, unplayed).unwrap();
+        store.finish(page[1], lists.now).unwrap();
+        let source = Some(Source::Show(show));
+        assert_eq!(
+            title(next_item(&store, Some(page[1]), source, lists).unwrap()),
+            Some("Day 1".into())
+        );
+        let lists = Lists {
+            new_prefs: unplayed,
+            ..lists
+        };
+        assert_eq!(
+            title(next_item(&store, Some(page[1]), Some(Source::New), lists).unwrap()),
+            Some("Day 1".into())
+        );
+        let data = queue_data(&store, None, Some(page[1]), source, lists).unwrap();
+        assert_eq!(title(data.next), Some("Day 1".into()));
     }
 }
