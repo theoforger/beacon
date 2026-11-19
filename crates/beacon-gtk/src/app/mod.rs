@@ -107,8 +107,9 @@ pub enum AppCommand {
     Refreshed(Result<RefreshSummary, StoreError>, bool),
     /// An episode's own cover, fetched for the details pane and the bar.
     EpisodeCover(EpisodeId, Option<PathBuf>),
-    /// The episode Next Episode found, if any.
-    PlayNext(Option<Box<EpisodeItem>>),
+    /// The episode Next Episode, or an episode's end, found to follow the
+    /// one it names, if any.
+    PlayNext(Option<EpisodeId>, Option<Box<EpisodeItem>>),
     /// An episode's chapters, loaded for the details pane and the player
     /// bar.
     Chapters(EpisodeId, Vec<Chapter>),
@@ -270,7 +271,7 @@ impl App {
             AppCommand::EpisodeCover(id, Some(path)) => self.episode_cover_arrived(id, path),
             AppCommand::EpisodeCover(_, None) | AppCommand::Restore(None) => {}
             AppCommand::Restore(Some(item)) => self.restore(*item),
-            AppCommand::PlayNext(item) => self.next_found(item),
+            AppCommand::PlayNext(asked, item) => self.next_found(asked, item),
             AppCommand::DownloadsDeleted(result) => self.downloads_deleted(result),
             AppCommand::Downloaded(id, title, result) => self.downloaded(id, &title, result),
             AppCommand::Cleaned(result) => self.cleaned(result),

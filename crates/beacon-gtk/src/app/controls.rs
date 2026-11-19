@@ -26,14 +26,31 @@ const FADE_STEP: Duration = Duration::from_millis(100);
 #[derive(Debug, PartialEq, Eq)]
 enum NextStep {
     Play,
+    /// It is already the one in the player: play it, never pause it.
+    Resume,
     /// Nothing follows, and something still plays: leave it.
     Nothing,
     /// The episode ended and nothing follows: the player is empty.
     Clear,
+    /// Found for an episode no longer the current one, as a second quick
+    /// Next is: what follows that one already plays.
+    Stale,
 }
 
-fn next_step(found: Option<EpisodeId>, playing: Option<EpisodeId>) -> NextStep {
+/// What to do with `found`, looked up as what follows `asked`, now that
+/// `current` is the current episode (the one playing, or else the last
+/// played) and `playing` the one in the player.
+fn next_step(
+    asked: Option<EpisodeId>,
+    current: Option<EpisodeId>,
+    found: Option<EpisodeId>,
+    playing: Option<EpisodeId>,
+) -> NextStep {
+    if asked != current {
+        return NextStep::Stale;
+    }
     match (found, playing) {
+        (Some(found), Some(playing)) if found == playing => NextStep::Resume,
         (Some(_), _) => NextStep::Play,
         (None, Some(_)) => NextStep::Nothing,
         (None, None) => NextStep::Clear,
@@ -152,17 +169,35 @@ impl App {
         self.sender.spawn_blocking(move || {
             let next = library
                 .with_store(|store| loaders::queue::next_item(store, current, source, lists));
-            AppCommand::PlayNext(next.ok().flatten().map(Box::new))
+            AppCommand::PlayNext(current, next.ok().flatten().map(Box::new))
         });
     }
 
-    /// What Next, or an episode's end, found to play.
-    pub(super) fn next_found(&mut self, item: Option<Box<EpisodeItem>>) {
+    /// What Next, or an episode's end, found to play after `asked`.
+    pub(super) fn next_found(&mut self, asked: Option<EpisodeId>, item: Option<Box<EpisodeItem>>) {
         let found = item.as_ref().map(|item| item.episode.id);
-        match (next_step(found, self.playing_id()), item) {
+        let current = self.playing_id().or(self.after);
+        match (next_step(asked, current, found, self.playing_id()), item) {
             (NextStep::Play, Some(item)) => self.play_episode(&item),
+            (NextStep::Resume, _) => self.resume(),
             (NextStep::Clear, _) => self.clear_player(),
             _ => {}
+        }
+    }
+
+    /// Play the episode in the player, unless it plays already.
+    fn resume(&mut self) {
+        let Some(state) = self.now_playing.as_ref().map(|now| now.state) else {
+            return;
+        };
+        if self.open_unopened() {
+            return;
+        }
+        if matches!(state, PlaybackState::Paused | PlaybackState::Stopped) {
+            self.release_hold();
+            if let Some(player) = &self.player {
+                player.play();
+            }
         }
     }
 
@@ -248,13 +283,28 @@ mod tests {
     #[test]
     fn an_episode_ending_with_nothing_after_empties_the_player() {
         let (a, b) = (Some(EpisodeId(1)), Some(EpisodeId(2)));
-        assert_eq!(next_step(b, a), NextStep::Play);
-        assert_eq!(next_step(b, None), NextStep::Play, "after an episode's end");
-        assert_eq!(next_step(None, a), NextStep::Nothing, "Next, at the end");
+        assert_eq!(next_step(a, a, b, a), NextStep::Play);
+        assert_eq!(next_step(a, a, b, None), NextStep::Play, "after an end");
         assert_eq!(
-            next_step(None, None),
+            next_step(a, a, None, a),
+            NextStep::Nothing,
+            "Next, at the end"
+        );
+        assert_eq!(
+            next_step(a, a, None, None),
             NextStep::Clear,
             "ended, nothing after"
         );
+    }
+
+    /// Two quick Nexts both find what follows the same episode: the
+    /// second, arriving once that one plays, neither pauses it nor skips.
+    #[test]
+    fn a_second_quick_next_leaves_the_next_episode_playing() {
+        let (a, b) = (Some(EpisodeId(1)), Some(EpisodeId(2)));
+        assert_eq!(next_step(a, b, b, b), NextStep::Stale);
+        assert_eq!(next_step(a, b, None, b), NextStep::Stale);
+        // Found for the current one, and already in the player.
+        assert_eq!(next_step(b, b, b, b), NextStep::Resume);
     }
 }
