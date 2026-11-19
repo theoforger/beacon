@@ -540,3 +540,69 @@ fn the_change_counter_starts_past_the_changes_already_pending() {
         .unwrap();
     assert_eq!(counter, (4, 9));
 }
+
+/// Send everything pending, dated no earlier than `at`, as a sync would,
+/// and finish it with `at - 1` as the next `since`.
+fn push_all(store: &Store, at: i64) -> Vec<EpisodeAction> {
+    let mark = everything(store);
+    let sent: Vec<_> = plays(store).iter().map(|p| p.action(at)).collect();
+    store.record_sent(&sent).unwrap();
+    store.finish_sync(mark, at - 1, at - 1, now()).unwrap();
+    sent
+}
+
+#[test]
+fn the_echo_of_a_played_mark_does_not_undo_marking_unplayed() {
+    let mut store = signed_in();
+    let show = add_show(&mut store, FEED, &[episode(Some("g1"), "one", Some(600))]);
+    let id = episode_id(&store, show, "one");
+    store.set_played(id, true, now()).unwrap();
+    let [sent] = push_all(&store, Utc::now().timestamp()).try_into().unwrap();
+    store.set_played(id, false, now()).unwrap();
+
+    assert_eq!(store.apply_play(&sent).unwrap(), Applied::Echo);
+    assert!(!store.episode(id).unwrap().unwrap().state.played);
+}
+
+#[test]
+fn the_echo_of_a_position_does_not_undo_a_later_one_whatever_the_clocks() {
+    let mut store = signed_in();
+    let show = add_show(&mut store, FEED, &[episode(Some("g1"), "one", Some(600))]);
+    let id = episode_id(&store, show, "one");
+    store.set_position(id, Duration::from_secs(100)).unwrap();
+    // The server's clock is an hour ahead of this one.
+    let ahead = Utc::now().timestamp() + 3600;
+    let [sent] = push_all(&store, ahead).try_into().unwrap();
+    store.set_position(id, Duration::from_secs(200)).unwrap();
+
+    assert_eq!(store.apply_play(&sent).unwrap(), Applied::Echo);
+    assert_eq!(
+        store.episode(id).unwrap().unwrap().state.position,
+        Duration::from_secs(200)
+    );
+    let [play] = plays(&store).try_into().unwrap();
+    assert_eq!(play.position, 200, "still to be sent");
+}
+
+#[test]
+fn what_was_sent_is_forgotten_once_a_since_has_passed_it() {
+    let mut store = signed_in();
+    let show = add_show(&mut store, FEED, &[episode(Some("g1"), "one", Some(600))]);
+    let id = episode_id(&store, show, "one");
+    store.set_position(id, Duration::from_secs(100)).unwrap();
+    let at = Utc::now().timestamp();
+    let [sent] = push_all(&store, at).try_into().unwrap();
+    // The next sync fetches from before it; the one after, from after.
+    store
+        .finish_sync(everything(&store), at, at, now())
+        .unwrap();
+
+    let mut other = sent.clone();
+    other.position = Some(150);
+    assert_eq!(store.apply_play(&other).unwrap(), Applied::Changed(id));
+    assert_eq!(
+        store.apply_play(&sent).unwrap(),
+        Applied::Changed(id),
+        "the same action again, from another device"
+    );
+}

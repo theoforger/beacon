@@ -108,7 +108,7 @@ impl SyncService {
         for action in plays {
             match library.with_store(|store| store.apply_play(action))? {
                 Applied::Changed(_) => summary.episodes += 1,
-                Applied::Same(_) | Applied::LocalNewer => {}
+                Applied::Same(_) | Applied::LocalNewer | Applied::Echo => {}
                 Applied::Unmatched(Some(show)) => unmatched.push((show, action)),
                 Applied::Unmatched(None) => summary.dropped += 1,
             }
@@ -134,6 +134,8 @@ impl SyncService {
             let actions: Vec<EpisodeAction> =
                 chunk.iter().map(|play| play.action(server_time)).collect();
             let accepted = backend.push_episode_actions(&actions).await?;
+            // The next sync fetches them back; their echo changes nothing.
+            library.with_store(|store| store.record_sent(&actions))?;
             server_time = server_time.max(accepted);
             summary.sent_actions += actions.len();
         }
@@ -149,7 +151,7 @@ impl SyncService {
         for (_, action) in unmatched {
             match library.with_store(|store| store.apply_play(action))? {
                 Applied::Changed(_) => summary.episodes += 1,
-                Applied::Same(_) | Applied::LocalNewer => {}
+                Applied::Same(_) | Applied::LocalNewer | Applied::Echo => {}
                 Applied::Unmatched(_) => summary.dropped += 1,
             }
         }

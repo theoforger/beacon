@@ -528,3 +528,96 @@ async fn pushed_actions_are_dated_no_earlier_than_the_server_time_just_before() 
     assert_eq!(summary.sent_actions, 1);
     assert_eq!(actions.calls_async().await, 1, "dated with the push's time");
 }
+
+#[tokio::test]
+async fn the_echo_of_a_pushed_position_changes_nothing() {
+    let server = MockServer::start_async().await;
+    let feed = server.url("/feed.xml");
+    server
+        .mock_async(|when, then| {
+            when.method(GET).path("/feed.xml");
+            then.status(200).body(fixture("plain.xml", &server));
+        })
+        .await;
+    let Setup {
+        service, library, ..
+    } = setup();
+    let show = library
+        .subscribe(&Url::parse(&feed).unwrap())
+        .await
+        .unwrap();
+    sign_in(&library, &server);
+    library.with_store(|store| {
+        store
+            .finish_sync(store.pending_mark().unwrap(), 1000, 2000, now())
+            .unwrap();
+    });
+    let episode = library.with_store(|store| store.episodes(show).unwrap().pop().unwrap());
+    let audio = episode.info.enclosure.clone().unwrap().url.to_string();
+    let set_position = |secs| {
+        library.with_store(|store| {
+            store
+                .set_position(episode.id, Duration::from_secs(secs))
+                .unwrap();
+        });
+    };
+    set_position(300);
+
+    // The server's clock is ahead of this one, so the echo is dated after
+    // the local change that follows it.
+    let (fetched, fetched_date) = server_time(1000);
+    let (later, _) = server_time(1010);
+    server
+        .mock_async(|when, then| {
+            when.method(GET).path(format!("{API}/subscriptions"));
+            then.status(200).body(format!(
+                r#"{{"add": [], "remove": [], "timestamp": {fetched}}}"#
+            ));
+        })
+        .await;
+    server
+        .mock_async(|when, then| {
+            when.method(GET)
+                .path(format!("{API}/episode_action"))
+                .query_param("since", "2000");
+            then.status(200)
+                .body(format!(r#"{{"actions": [], "timestamp": {fetched}}}"#));
+        })
+        .await;
+    let since = (fetched - 1).to_string();
+    server
+        .mock_async(|when, then| {
+            when.method(GET)
+                .path(format!("{API}/episode_action"))
+                .query_param("since", &since);
+            then.status(200).body(format!(
+                r#"{{"actions": [
+                    {{"podcast": "{feed}", "episode": "{audio}", "guid": "small-hours-1",
+                      "action": "PLAY", "timestamp": "{fetched_date}",
+                      "started": 0, "position": 300, "total": 2460}}
+                ], "timestamp": {later}}}"#
+            ));
+        })
+        .await;
+    let pushed = server
+        .mock_async(|when, then| {
+            when.method(POST)
+                .path(format!("{API}/episode_action/create"));
+            then.status(200)
+                .body(format!(r#"{{"timestamp": {fetched}}}"#));
+        })
+        .await;
+
+    service.sync(&backend(&server)).await.unwrap();
+    set_position(500);
+    let summary = service.sync(&backend(&server)).await.unwrap();
+
+    assert_eq!(summary.episodes, 0, "the echo changed nothing");
+    assert_eq!(summary.sent_actions, 1, "the later position is sent");
+    assert_eq!(pushed.calls_async().await, 2);
+    let position = library
+        .with_store(|store| store.episode(episode.id).unwrap().unwrap())
+        .state
+        .position;
+    assert_eq!(position, Duration::from_secs(500));
+}

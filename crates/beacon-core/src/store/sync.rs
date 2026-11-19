@@ -93,6 +93,8 @@ pub enum Applied {
     LocalNewer,
     /// No stored episode matches; `Some` when its show is known.
     Unmatched(Option<ShowId>),
+    /// One of Beacon's own pushed actions, fetched back: ignored.
+    Echo,
 }
 
 impl Store {
@@ -284,7 +286,8 @@ impl Store {
     }
 
     /// A sync went through: clear the changes it sent (those up to `mark`)
-    /// and keep the server's timestamps for the next one.
+    /// and keep the server's timestamps for the next one. Sent actions
+    /// dated after `actions_since` are kept, to know their echo.
     pub fn finish_sync(
         &self,
         mark: PendingMark,
@@ -295,6 +298,11 @@ impl Store {
         let tx = self.conn.unchecked_transaction()?;
         tx.execute("DELETE FROM sync_shows WHERE seq <= ?1", [mark.shows])?;
         tx.execute("DELETE FROM sync_episodes WHERE seq <= ?1", [mark.episodes])?;
+        // No later fetch hands these out again.
+        tx.execute(
+            "DELETE FROM sync_sent WHERE timestamp <= ?1",
+            [actions_since],
+        )?;
         tx.execute(
             "UPDATE sync_account SET subscriptions_since = ?1, actions_since = ?2,
                  last_synced_at = ?3",
@@ -302,6 +310,42 @@ impl Store {
         )?;
         tx.commit()?;
         Ok(())
+    }
+
+    /// Remember actions the server accepted, so their echo is ignored.
+    pub fn record_sent(&self, actions: &[EpisodeAction]) -> Result<(), StoreError> {
+        let tx = self.conn.unchecked_transaction()?;
+        {
+            let mut stmt = tx.prepare_cached(
+                "INSERT OR IGNORE INTO sync_sent (podcast, episode, timestamp, position)
+                 VALUES (?1, ?2, ?3, ?4)",
+            )?;
+            for action in actions {
+                stmt.execute(params![
+                    action.podcast,
+                    action.episode,
+                    action.timestamp.timestamp(),
+                    sent_position(action),
+                ])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Whether `action` is one Beacon pushed.
+    fn is_echo(&self, action: &EpisodeAction) -> Result<bool, StoreError> {
+        Ok(self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM sync_sent WHERE podcast = ?1 AND episode = ?2
+                 AND timestamp = ?3 AND position = ?4)",
+            params![
+                action.podcast,
+                action.episode,
+                action.timestamp.timestamp(),
+                sent_position(action),
+            ],
+            |row| row.get(0),
+        )?)
     }
 
     /// The stored episode an action is about: by feed and GUID, then by
@@ -349,12 +393,17 @@ impl Store {
         Ok(found.ok_or(Some(show)))
     }
 
-    /// Apply a PLAY from the server (`docs/specs/sync.md`, A sync): a
-    /// newer local change wins; a play that reached the end marks the
+    /// Apply a PLAY from the server (`docs/specs/sync.md`, A sync): an
+    /// echo of Beacon's own is ignored; a newer local change wins; a play that reached the end marks the
     /// episode played and starts it over; a partial play moves the
     /// position and never un-plays. The server's change replaces the
     /// pending local one.
     pub fn apply_play(&mut self, action: &EpisodeAction) -> Result<Applied, StoreError> {
+        // Beacon's own action, fetched back: what changed here since wins,
+        // whatever the clocks say.
+        if self.is_echo(action)? {
+            return Ok(Applied::Echo);
+        }
         let id = match self.match_action(action)? {
             Ok(id) => id,
             Err(show) => return Ok(Applied::Unmatched(show)),
@@ -410,7 +459,16 @@ fn clear_account(tx: &rusqlite::Transaction<'_>) -> Result<(), StoreError> {
     tx.execute("DELETE FROM sync_account", [])?;
     tx.execute("DELETE FROM sync_shows", [])?;
     tx.execute("DELETE FROM sync_episodes", [])?;
+    tx.execute("DELETE FROM sync_sent", [])?;
     Ok(())
+}
+
+/// An action's position as `sync_sent` keeps it, -1 for unset.
+fn sent_position(action: &EpisodeAction) -> i64 {
+    action
+        .position
+        .and_then(|p| i64::try_from(p).ok())
+        .unwrap_or(-1)
 }
 
 #[cfg(test)]

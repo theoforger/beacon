@@ -31,7 +31,7 @@ use crate::services::feeds::Validators;
 
 /// The schema's changes, in order. A library's `user_version` counts the
 /// ones applied.
-const MIGRATIONS: [&str; 7] = [
+const MIGRATIONS: [&str; 8] = [
     include_str!("migrations/001_initial.sql"),
     include_str!("migrations/002_show_prefs.sql"),
     include_str!("migrations/003_download_filter.sql"),
@@ -39,6 +39,7 @@ const MIGRATIONS: [&str; 7] = [
     include_str!("migrations/005_indexes.sql"),
     include_str!("migrations/006_feed_validators.sql"),
     include_str!("migrations/007_sync_seq.sql"),
+    include_str!("migrations/008_sync_sent.sql"),
 ];
 
 /// Apply the changes `conn` has not had, each in its own transaction.
