@@ -101,6 +101,7 @@ impl App {
             search: None,
             show_search: None,
             opml: opml::Opml::default(),
+            import: import_action,
             export: export_action,
         };
 
@@ -164,7 +165,7 @@ impl App {
         });
 
         model.refresh.set_enabled(model.library.is_some());
-        import_action.set_enabled(model.library.is_some());
+        model.import.set_enabled(model.library.is_some());
         model.export.set_enabled(false);
         match open_error {
             Some(message) => toast(&model.widgets.toasts, &message),

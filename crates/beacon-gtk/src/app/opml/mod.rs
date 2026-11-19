@@ -30,10 +30,19 @@ use crate::ui::widgets::feed_picker::PickItem;
 pub(super) struct Opml {
     choosing: Option<Choosing>,
     exporting: Option<Exporting>,
-    /// The import under way: imported and finished, of how many.
-    running: Option<(usize, usize, usize)>,
-    /// Tells a file's previews from those of a file read before it.
+    /// The import under way.
+    running: Option<Running>,
+    /// Tells a file's previews from those of a file read before it, and
+    /// an import's results from an earlier one's.
     generation: u64,
+}
+
+/// An import under way: imported and finished, of how many.
+struct Running {
+    id: u64,
+    imported: usize,
+    done: usize,
+    total: usize,
 }
 
 impl Opml {
@@ -45,6 +54,40 @@ impl Opml {
             .as_mut()
             .filter(|c| c.generation == generation)?;
         Some((choosing.dialog.upgrade()?, choosing))
+    }
+
+    /// Start an import of `total` feeds, unless one is under way. Returns
+    /// the id its results carry.
+    fn begin_import(&mut self, total: usize) -> Option<u64> {
+        if self.running.is_some() {
+            return None;
+        }
+        self.generation += 1;
+        self.running = Some(Running {
+            id: self.generation,
+            imported: 0,
+            done: 0,
+            total,
+        });
+        Some(self.generation)
+    }
+
+    /// One feed of import `id` finished, `imported` or not. Returns how
+    /// many have finished, of how many; `None` for an import not running.
+    fn feed_imported(&mut self, id: u64, imported: bool) -> Option<(usize, usize)> {
+        let running = self.running.as_mut().filter(|r| r.id == id)?;
+        running.done += 1;
+        running.imported += usize::from(imported);
+        Some((running.done, running.total))
+    }
+
+    /// Import `id` ended. Returns how many it imported, of how many.
+    fn finish_import(&mut self, id: u64) -> Option<(usize, usize)> {
+        if self.running.as_ref().is_none_or(|r| r.id != id) {
+            return None;
+        }
+        let running = self.running.take()?;
+        Some((running.imported, running.total))
     }
 }
 
@@ -85,10 +128,10 @@ pub enum OpmlCommand {
     Previewed(u64, usize, Box<Result<FeedPreview, LibraryError>>),
     /// Every preview of the file has loaded.
     PreviewsDone(u64),
-    /// One feed of the import finished.
-    Subscribed(Result<ShowId, LibraryError>),
-    /// Every feed of the import finished.
-    Finished,
+    /// One feed of the import with this id finished.
+    Subscribed(u64, Result<ShowId, LibraryError>),
+    /// Every feed of the import with this id finished.
+    Finished(u64),
     Shows(Result<Vec<Show>, StoreError>),
     Exported(Result<usize, OpmlError>),
 }
@@ -176,8 +219,8 @@ impl App {
                     dialog.send(ImportInput::Loading(None));
                 }
             }
-            OpmlCommand::Subscribed(result) => self.feed_imported(result),
-            OpmlCommand::Finished => self.import_finished(),
+            OpmlCommand::Subscribed(id, result) => self.feed_imported(id, result),
+            OpmlCommand::Finished(id) => self.import_finished(id),
             OpmlCommand::Shows(Ok(shows)) => self.open_export(shows),
             OpmlCommand::Shows(Err(err)) => toast(&self.widgets.toasts, &errors::store(&err)),
             OpmlCommand::Exported(Ok(n)) => {
@@ -234,5 +277,32 @@ impl App {
             Some(dialog) => dialog.send(ExportInput::Problem(message)),
             None => toast(&self.widgets.toasts, &message),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_second_import_is_refused_while_one_runs() {
+        let mut opml = Opml::default();
+        let first = opml.begin_import(3).unwrap();
+        assert!(opml.begin_import(2).is_none());
+        assert_eq!(opml.feed_imported(first, true), Some((1, 3)));
+        assert_eq!(opml.finish_import(first), Some((1, 3)));
+        assert!(opml.begin_import(2).is_some(), "free again once it ends");
+    }
+
+    #[test]
+    fn an_earlier_imports_results_are_ignored() {
+        let mut opml = Opml::default();
+        let first = opml.begin_import(3).unwrap();
+        opml.finish_import(first);
+        let second = opml.begin_import(2).unwrap();
+        assert_eq!(opml.feed_imported(first, true), None);
+        assert_eq!(opml.finish_import(first), None);
+        assert_eq!(opml.feed_imported(second, false), Some((1, 2)));
+        assert_eq!(opml.finish_import(second), Some((0, 2)));
     }
 }

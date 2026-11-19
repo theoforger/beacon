@@ -194,6 +194,11 @@ impl App {
         let Some(library) = self.library.clone() else {
             return;
         };
+        // The Import action is unavailable while an import runs, so its
+        // dialog cannot start another.
+        if self.opml.running.is_some() {
+            return;
+        }
         let Some(mut choosing) = self.opml.choosing.take() else {
             return;
         };
@@ -217,7 +222,10 @@ impl App {
             return;
         }
         let total = feeds.len();
-        self.opml.running = Some((0, 0, total));
+        let Some(id) = self.opml.begin_import(total) else {
+            return;
+        };
+        self.import.set_enabled(false);
         self.content
             .send(ContentInput::ImportProgress(Some((0, total))));
         // Shows, where the new shows arrive under the bar.
@@ -226,25 +234,27 @@ impl App {
         self.sender.spawn(async move {
             library
                 .import(feeds, |result| {
-                    sender.command(AppCommand::Opml(OpmlCommand::Subscribed(result)));
+                    sender.command(AppCommand::Opml(OpmlCommand::Subscribed(id, result)));
                 })
                 .await;
-            AppCommand::Opml(OpmlCommand::Finished)
+            AppCommand::Opml(OpmlCommand::Finished(id))
         });
     }
 
-    pub(super) fn feed_imported(&mut self, result: Result<ShowId, LibraryError>) {
-        let Some((imported, done, total)) = self.opml.running.as_mut() else {
+    pub(super) fn feed_imported(&mut self, id: u64, result: Result<ShowId, LibraryError>) {
+        let imported = match result {
+            // Subscribed to meanwhile, by sync or by hand: it is there.
+            Ok(_) | Err(LibraryError::AlreadySubscribed(_)) => true,
+            Err(err) => {
+                tracing::warn!("could not import a feed: {err}");
+                false
+            }
+        };
+        let Some((done, total)) = self.opml.feed_imported(id, imported) else {
             return;
         };
-        *done += 1;
-        match result {
-            // Subscribed to meanwhile, by sync or by hand: it is there.
-            Ok(_) | Err(LibraryError::AlreadySubscribed(_)) => *imported += 1,
-            Err(err) => tracing::warn!("could not import a feed: {err}"),
-        }
         self.content
-            .send(ContentInput::ImportProgress(Some((*done, *total))));
+            .send(ContentInput::ImportProgress(Some((done, total))));
         // The Shows grid fills in as the import goes.
         self.reload(Parts {
             shows: true,
@@ -253,10 +263,11 @@ impl App {
         });
     }
 
-    pub(super) fn import_finished(&mut self) {
-        let Some((imported, _, total)) = self.opml.running.take() else {
+    pub(super) fn import_finished(&mut self, id: u64) {
+        let Some((imported, total)) = self.opml.finish_import(id) else {
             return;
         };
+        self.import.set_enabled(self.library.is_some());
         self.content.send(ContentInput::ImportProgress(None));
         toast(
             &self.widgets.toasts,

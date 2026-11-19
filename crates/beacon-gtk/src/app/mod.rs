@@ -205,6 +205,8 @@ pub struct App {
     /// The Import and Export Subscriptions dialogs, and the import under
     /// way.
     opml: opml::Opml,
+    /// Import Subscriptions, unavailable while an import runs.
+    import: gio::SimpleAction,
     /// Export Subscriptions, available once there is something to export.
     export: gio::SimpleAction,
     /// The search showing: of a section's own list, with the section
