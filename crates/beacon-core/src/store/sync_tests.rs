@@ -466,3 +466,77 @@ fn pending_changes_are_known_until_a_sync_sends_them() {
     store.finish_sync(mark, 100, 200, now()).unwrap();
     assert!(!store.has_pending_changes().unwrap(), "all sent");
 }
+
+#[test]
+fn a_change_after_the_newest_pending_one_went_mid_sync_is_kept() {
+    let mut store = signed_in();
+    let show = add_show(
+        &mut store,
+        FEED,
+        &[
+            episode(Some("g1"), "one", Some(600)),
+            episode(Some("g2"), "two", Some(600)),
+            episode(Some("g3"), "three", Some(600)),
+        ],
+    );
+    let one = episode_id(&store, show, "one");
+    let two = episode_id(&store, show, "two");
+    let three = episode_id(&store, show, "three");
+    store.set_position(one, Duration::from_secs(10)).unwrap();
+    store.set_position(two, Duration::from_secs(10)).unwrap();
+    let mark = store.pending_mark().unwrap();
+
+    // The sync applies a newer server play for the newest pending change,
+    // which drops it, and then a change is made here.
+    let mut newer = action(Some("g2"), "two", 300, Some(600));
+    newer.timestamp = Utc::now() + chrono::Duration::hours(1);
+    assert_eq!(store.apply_play(&newer).unwrap(), Applied::Changed(two));
+    store.set_position(three, Duration::from_secs(20)).unwrap();
+    // The same for subscriptions: the newest pending one goes, another
+    // comes.
+    store.delete_show(show).unwrap();
+    store
+        .quietly(|store| {
+            store.conn.execute("DELETE FROM sync_shows", [])?;
+            Ok(())
+        })
+        .unwrap();
+    let other = "https://example.com/other.xml";
+    add_show(&mut store, other, &[]);
+
+    store.finish_sync(mark, 100, 200, now()).unwrap();
+    let [play] = plays(&store).try_into().unwrap();
+    assert_eq!(
+        (play.guid.as_str(), play.position),
+        ("g3", 20),
+        "not sent yet"
+    );
+    assert_eq!(
+        store.pending_subscriptions(everything(&store)).unwrap().add,
+        [other]
+    );
+}
+
+#[test]
+fn the_change_counter_starts_past_the_changes_already_pending() {
+    let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+    // A library from before migration 007, with changes pending.
+    for sql in &super::super::MIGRATIONS[..6] {
+        conn.execute_batch(sql).unwrap();
+    }
+    conn.pragma_update(None, "user_version", 6).unwrap();
+    conn.execute_batch(
+        "INSERT INTO sync_shows (feed_url, action, seq) VALUES ('a', 'add', 4);
+         INSERT INTO sync_episodes
+             (feed_url, guid, episode_url, started, position, total, changed_at, seq)
+         VALUES ('a', 'g', 'e', 0, 1, 2, 3, 9);",
+    )
+    .unwrap();
+    super::super::migrate(&mut conn).unwrap();
+    let counter: (i64, i64) = conn
+        .query_row("SELECT shows, episodes FROM sync_seq", [], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })
+        .unwrap();
+    assert_eq!(counter, (4, 9));
+}

@@ -3,7 +3,8 @@
 //! The sync account and the changes waiting to be sent
 //! (`docs/specs/sync.md`). Triggers (migration 004) record local changes;
 //! changes from the server are written through [`Store::quietly`], so they
-//! are not recorded and sent back.
+//! are not recorded and sent back. Migration 007 numbers the changes from
+//! a counter.
 
 use std::time::Duration;
 
@@ -37,7 +38,8 @@ impl SyncAccount {
 }
 
 /// How far the pending changes went when a sync started, so it clears only
-/// those it sent.
+/// those it sent. Changes are numbered from a counter that only grows
+/// (migration 007), so a later change is never at or below a mark.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PendingMark {
     shows: i64,
@@ -172,8 +174,12 @@ impl Store {
         tx.execute(
             "INSERT OR IGNORE INTO sync_shows (feed_url, action, seq)
              SELECT feed_url, 'add',
-                 (SELECT coalesce(max(seq), 0) FROM sync_shows) + row_number() OVER ()
+                 (SELECT shows FROM sync_seq) + row_number() OVER ()
              FROM shows",
+            [],
+        )?;
+        tx.execute(
+            "UPDATE sync_seq SET shows = max(shows, (SELECT coalesce(max(seq), 0) FROM sync_shows))",
             [],
         )?;
         tx.execute(
@@ -186,9 +192,14 @@ impl Store {
                  CASE WHEN e.played
                       THEN coalesce(CAST(strftime('%s', e.played_at) AS INTEGER), 0)
                       ELSE 0 END,
-                 (SELECT coalesce(max(seq), 0) FROM sync_episodes) + row_number() OVER ()
+                 (SELECT episodes FROM sync_seq) + row_number() OVER ()
              FROM episodes e JOIN shows ON shows.id = e.show_id
              WHERE e.enclosure_url IS NOT NULL AND (e.played OR e.position_secs > 0)",
+            [],
+        )?;
+        tx.execute(
+            "UPDATE sync_seq
+             SET episodes = max(episodes, (SELECT coalesce(max(seq), 0) FROM sync_episodes))",
             [],
         )?;
         tx.commit()?;
