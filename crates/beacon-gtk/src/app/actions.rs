@@ -232,12 +232,28 @@ impl App {
         }
         self.content.send(ContentInput::CloseShow);
         let title = self.show_title(id);
-        self.job(Parts::ALL, false, move |store| store.delete_show(id));
+        if let Some(library) = self.library.clone() {
+            self.sender
+                .spawn_blocking(move || AppCommand::Unsubscribed(library.unsubscribe(id)));
+        }
         toast(
             &self.widgets.toasts,
             &gettext("Unsubscribed from {show}").replace("{show}", &title),
         );
         self.schedule_sync(super::sync::AFTER_SUBSCRIBING);
+    }
+
+    /// The show is gone, and its downloaded files: stop downloading its
+    /// episodes.
+    pub(super) fn unsubscribed(&mut self, result: Result<Vec<EpisodeId>, StoreError>) {
+        match result {
+            Ok(episodes) => self.cancel_downloads(&episodes),
+            Err(err) => {
+                tracing::error!("could not unsubscribe: {err}");
+                toast(&self.widgets.toasts, &errors::store(&err));
+            }
+        }
+        self.reload(Parts::ALL);
     }
 
     pub(super) fn subscribed(&mut self, url: &Url, result: Result<ShowId, LibraryError>) {

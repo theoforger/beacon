@@ -128,6 +128,15 @@ impl App {
         }
     }
 
+    /// Cancel the downloads of `ids` under way, if any.
+    pub(super) fn cancel_downloads(&self, ids: &[EpisodeId]) {
+        for id in ids {
+            if let Some(progress) = self.downloads.borrow().get(id) {
+                progress.cancel();
+            }
+        }
+    }
+
     pub(super) fn downloaded(
         &mut self,
         id: EpisodeId,

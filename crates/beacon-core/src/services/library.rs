@@ -212,6 +212,39 @@ impl Library {
         Ok(stats)
     }
 
+    /// Unsubscribe from `show` and delete its downloaded episodes' files,
+    /// and what unfinished downloads of them left.
+    /// Returns its episodes, for the caller to cancel their downloads.
+    pub fn unsubscribe(&self, show: ShowId) -> Result<Vec<EpisodeId>, StoreError> {
+        self.delete_show(show, false)
+    }
+
+    /// Unsubscribe as the sync server asks, which is not sent back to it.
+    pub fn unsubscribe_from_server(&self, show: ShowId) -> Result<Vec<EpisodeId>, StoreError> {
+        self.delete_show(show, true)
+    }
+
+    fn delete_show(&self, show: ShowId, quietly: bool) -> Result<Vec<EpisodeId>, StoreError> {
+        let deleted = {
+            let mut store = self.lock();
+            if quietly {
+                store.quietly(|store| store.delete_show(show))?
+            } else {
+                store.delete_show(show)?
+            }
+        };
+        // The episodes are gone whatever happens to their files: one that
+        // cannot be deleted is left, rather than failing the unsubscribe.
+        let leftovers = deleted
+            .episodes
+            .iter()
+            .flat_map(|id| self.downloads.leftovers(*id));
+        for path in deleted.downloads.iter().cloned().chain(leftovers) {
+            let _ = std::fs::remove_file(path);
+        }
+        Ok(deleted.episodes)
+    }
+
     /// Refresh every show, a few at a time, so a library of many feeds is
     /// not as slow as all of them added up. A feed that fails does not stop
     /// the others; only a library that cannot be read fails the whole.
@@ -342,8 +375,14 @@ impl Library {
             return Err(DownloadError::Cancelled);
         }
         let path = self.downloads.fetch(id, &url, progress).await?;
-        self.lock()
-            .set_download(id, Some(&path), self.clock.now())?;
+        let store = self.lock();
+        if store.episode(id)?.is_none() {
+            // Unsubscribed meanwhile: nothing would know of the file.
+            drop(store);
+            let _ = std::fs::remove_file(&path);
+            return Err(DownloadError::Cancelled);
+        }
+        store.set_download(id, Some(&path), self.clock.now())?;
         Ok(path)
     }
 

@@ -104,6 +104,8 @@ pub enum AppMsg {
 pub enum AppCommand {
     Loaded(Box<Result<library::Loaded, StoreError>>),
     Subscribed(Url, Result<ShowId, LibraryError>),
+    /// A show is gone; its episodes, whose downloads stop.
+    Unsubscribed(Result<Vec<EpisodeId>, StoreError>),
     /// A refresh finished; `true` for the one at startup.
     Refreshed(Result<RefreshSummary, StoreError>, bool),
     /// An episode's own cover, fetched for the details pane and the bar.
@@ -268,6 +270,7 @@ impl App {
             AppCommand::Subscribed(url, result) => {
                 self.subscribed(&url, result);
             }
+            AppCommand::Unsubscribed(result) => self.unsubscribed(result),
             AppCommand::Refreshed(result, at_startup) => self.refreshed(result, at_startup),
             AppCommand::EpisodeCover(id, Some(path)) => self.episode_cover_arrived(id, path),
             AppCommand::EpisodeCover(_, None) | AppCommand::Restore(None) => {}

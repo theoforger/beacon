@@ -196,7 +196,7 @@ impl SyncService {
             return Ok(());
         };
         if let Some(show) = library.with_store(|store| store.show_id_for_feed(&url))? {
-            library.with_store(|store| store.quietly(|store| store.delete_show(show)))?;
+            library.unsubscribe_from_server(show)?;
             summary.unsubscribed += 1;
         }
         Ok(())

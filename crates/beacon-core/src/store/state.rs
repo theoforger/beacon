@@ -4,13 +4,13 @@
 //! preferences and unsubscribing. Marking played or unplayed never touches
 //! the queue.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use rusqlite::params;
 
-use super::Store;
+use super::{DeletedShow, Store};
 use crate::error::StoreError;
 use crate::model::{
     DownloadFilter, EpisodeChange, EpisodeFilter, EpisodeId, ShowId, ShowPrefs, SortOrder,
@@ -223,9 +223,25 @@ impl Store {
     }
 
     /// Unsubscribe: the show, its episodes, chapters and queue entries go.
-    pub fn delete_show(&self, show: ShowId) -> Result<(), StoreError> {
-        self.conn
-            .execute("DELETE FROM shows WHERE id = ?1", [show.0])?;
-        Ok(())
+    /// Returns what went that the store does not hold: the episodes, and
+    /// the files of those downloaded, for the caller to delete.
+    pub fn delete_show(&self, show: ShowId) -> Result<DeletedShow, StoreError> {
+        let tx = self.conn.unchecked_transaction()?;
+        let mut deleted = DeletedShow::default();
+        {
+            let mut statement =
+                tx.prepare("SELECT id, download_path FROM episodes WHERE show_id = ?1")?;
+            let rows = statement.query_map([show.0], |row| {
+                Ok((EpisodeId(row.get(0)?), row.get::<_, Option<String>>(1)?))
+            })?;
+            for row in rows {
+                let (id, path) = row?;
+                deleted.episodes.push(id);
+                deleted.downloads.extend(path.map(PathBuf::from));
+            }
+        }
+        tx.execute("DELETE FROM shows WHERE id = ?1", [show.0])?;
+        tx.commit()?;
+        Ok(deleted)
     }
 }

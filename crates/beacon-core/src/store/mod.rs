@@ -16,6 +16,14 @@ mod views;
 
 pub use self::sync::{Applied, PendingMark, PendingPlay, SyncAccount};
 
+/// What unsubscribing removed that the store does not hold.
+#[derive(Debug, Default)]
+pub struct DeletedShow {
+    pub episodes: Vec<EpisodeId>,
+    /// The files of its downloaded episodes.
+    pub downloads: Vec<std::path::PathBuf>,
+}
+
 use self::rows::{EPISODE_COLUMNS, SHOW_COLUMNS, episode_from_row, episode_params, show_from_row};
 use crate::error::StoreError;
 use crate::model::{Chapter, Episode, EpisodeId, ParsedEpisode, Show, ShowId, ShowInfo};

@@ -83,6 +83,15 @@ impl Downloader {
         Self { dir, http }
     }
 
+    /// What an unfinished download of `id` may have left: its part, and
+    /// the note of where it got to, for resuming.
+    pub fn leftovers(&self, id: EpisodeId) -> [PathBuf; 2] {
+        [
+            self.dir.join(format!("{}.part", id.0)),
+            self.dir.join(format!("{}.resume", id.0)),
+        ]
+    }
+
     /// Where an unfinished download of `id` is kept.
     fn partial_path(&self, id: EpisodeId) -> PathBuf {
         self.dir.join(format!("{}.part", id.0))
