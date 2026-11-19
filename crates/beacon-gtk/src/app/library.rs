@@ -134,6 +134,51 @@ pub struct Requests {
     favorites: u64,
     downloaded: u64,
     search: u64,
+    /// A podcast page asked to open, pushed by whichever page result is
+    /// current when it arrives, so a reload started meanwhile cannot lose
+    /// it.
+    open: Option<ShowId>,
+}
+
+impl Requests {
+    /// Make a new request the latest for each of `parts`; `open` asks for
+    /// that show's page to be pushed.
+    fn stamp(&mut self, parts: Parts, open: Option<ShowId>) -> u64 {
+        self.next += 1;
+        let generation = self.next;
+        for (wanted, slot) in [
+            (parts.shows, &mut self.shows),
+            (parts.new, &mut self.new),
+            (parts.page, &mut self.page),
+            (parts.details, &mut self.details),
+            (parts.counts, &mut self.counts),
+            (parts.queue, &mut self.queue),
+            (parts.favorites, &mut self.favorites),
+            (parts.downloaded, &mut self.downloaded),
+            (parts.search, &mut self.search),
+        ] {
+            if wanted {
+                *slot = generation;
+            }
+        }
+        if open.is_some() {
+            self.open = open;
+        }
+        generation
+    }
+
+    fn current_page(&self, generation: u64) -> bool {
+        self.page == generation
+    }
+
+    /// Whether the page of `show`, just loaded, is to be pushed: once.
+    fn opens(&mut self, show: ShowId) -> bool {
+        let opens = self.open == Some(show);
+        if opens {
+            self.open = None;
+        }
+        opens
+    }
 }
 
 #[derive(Debug, Default)]
@@ -148,8 +193,6 @@ pub struct Loaded {
     favorites: Option<Vec<EpisodeItem>>,
     downloaded: Option<Vec<EpisodeItem>>,
     search: Option<SearchResults>,
-    /// Push the loaded podcast page rather than only refresh it.
-    open_page: bool,
 }
 
 fn load(store: &Store, parts: Parts, context: &Context) -> Result<Loaded, StoreError> {
@@ -282,24 +325,8 @@ impl App {
         let (Some(library), Some(context)) = (self.library.clone(), self.context()) else {
             return;
         };
-        let requests = &mut self.requests;
-        requests.next += 1;
-        let generation = requests.next;
-        for (wanted, slot) in [
-            (parts.shows, &mut requests.shows),
-            (parts.new, &mut requests.new),
-            (parts.page, &mut requests.page),
-            (parts.details, &mut requests.details),
-            (parts.counts, &mut requests.counts),
-            (parts.queue, &mut requests.queue),
-            (parts.favorites, &mut requests.favorites),
-            (parts.downloaded, &mut requests.downloaded),
-            (parts.search, &mut requests.search),
-        ] {
-            if wanted {
-                *slot = generation;
-            }
-        }
+        let open = context.page.filter(|_| open_page);
+        let generation = self.requests.stamp(parts, open);
         self.sender.spawn_blocking(move || {
             let result = library.with_store(|store| {
                 change(store)?;
@@ -307,7 +334,6 @@ impl App {
             });
             AppCommand::Loaded(Box::new(result.map(|mut loaded| {
                 loaded.generation = generation;
-                loaded.open_page = open_page;
                 loaded
             })))
         });
@@ -323,6 +349,8 @@ impl App {
             Ok(loaded) => loaded,
             Err(err) => {
                 tracing::error!("could not read the library: {err}");
+                // A page that failed to load is not pushed by a later one.
+                self.requests.open = None;
                 toast(&self.widgets.toasts, &errors::store(&err));
                 return;
             }
@@ -343,7 +371,13 @@ impl App {
                 has_shows: self.has_shows,
             });
         }
-        if let Some(Some(page)) = loaded.page.filter(|_| current(self.requests.page)) {
+        let page = loaded
+            .page
+            .filter(|_| self.requests.current_page(generation));
+        if let Some(None) = page {
+            self.requests.open = None;
+        }
+        if let Some(Some(page)) = page {
             if self.subscribed_toast == Some(page.show.id) {
                 self.subscribed_toast = None;
                 toast(
@@ -351,7 +385,7 @@ impl App {
                     &gettext("Subscribed to {show}").replace("{show}", &page.show.info.title),
                 );
             }
-            if loaded.open_page {
+            if self.requests.opens(page.show.id) {
                 self.content.send(ContentInput::OpenShow(Box::new(page)));
                 self.widgets.split_view.set_show_content(true);
             } else {
@@ -396,5 +430,41 @@ impl App {
             self.preload_next();
             self.content.send(ContentInput::SetQueue(Box::new(queue)));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_open_survives_a_reload_that_supersedes_it() {
+        let mut requests = Requests::default();
+        let open = requests.stamp(Parts::PAGE, Some(ShowId(1)));
+        // A download finishing, or a pause, reloads the page meanwhile.
+        let reload = requests.stamp(Parts::PROGRESS, None);
+        assert!(!requests.current_page(open));
+        assert!(requests.current_page(reload));
+        assert!(requests.opens(ShowId(1)));
+        // Once opened, later reloads only update it.
+        assert!(!requests.opens(ShowId(1)));
+    }
+
+    #[test]
+    fn opening_another_show_drops_the_first_open() {
+        let mut requests = Requests::default();
+        requests.stamp(Parts::PAGE, Some(ShowId(1)));
+        requests.stamp(Parts::PAGE, Some(ShowId(2)));
+        assert!(!requests.opens(ShowId(1)));
+        assert!(requests.opens(ShowId(2)));
+    }
+
+    #[test]
+    fn a_reload_of_other_parts_keeps_the_pending_open() {
+        let mut requests = Requests::default();
+        let open = requests.stamp(Parts::PAGE, Some(ShowId(1)));
+        requests.stamp(Parts::NEW, None);
+        assert!(requests.current_page(open));
+        assert!(requests.opens(ShowId(1)));
     }
 }
