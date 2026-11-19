@@ -40,12 +40,14 @@ pub fn parse(body: &[u8]) -> Result<Vec<Chapter>, FeedError> {
         .chapters
         .into_iter()
         .filter(|entry| entry.toc != Some(false))
-        .filter(|entry| entry.start_time.is_finite() && entry.start_time >= 0.0)
-        .map(|entry| Chapter {
-            start: Duration::from_secs_f64(entry.start_time),
-            title: entry.title.unwrap_or_default(),
-            url: web_url(entry.url.as_deref()),
-            image_url: web_url(entry.img.as_deref()),
+        // Negative, not a number, or too large for a duration: left out.
+        .filter_map(|entry| {
+            Some(Chapter {
+                start: Duration::try_from_secs_f64(entry.start_time).ok()?,
+                title: entry.title.unwrap_or_default(),
+                url: web_url(entry.url.as_deref()),
+                image_url: web_url(entry.img.as_deref()),
+            })
         })
         .collect();
     chapters.sort_by_key(|chapter| chapter.start);
@@ -78,7 +80,8 @@ mod tests {
             {"startTime":30.5,"title":"Second","url":"https://example.com/a","img":"https://example.com/a.png"},
             {"startTime":0,"title":"First"},
             {"startTime":10,"title":"Hidden","toc":false},
-            {"startTime":-4,"title":"Negative"}
+            {"startTime":-4,"title":"Negative"},
+            {"startTime":1e20,"title":"Too late"}
         ]}"#;
         let chapters = parse(body).unwrap();
         let titles: Vec<_> = chapters.iter().map(|c| c.title.as_str()).collect();
