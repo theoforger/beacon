@@ -1325,7 +1325,7 @@ fn resize_cost() {
             show: beacon_core::model::Show {
                 id: ShowId(1),
                 feed_url: "https://example.com/feed.xml".parse().expect("a URL"),
-                info: feed.show.clone(),
+                info: feed.show,
                 cover_path: cover.exists().then_some(cover),
                 subscribed_at: Utc::now(),
                 last_refreshed_at: None,

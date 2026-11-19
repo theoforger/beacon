@@ -17,13 +17,12 @@ repository = "https://github.com/theoforger/beacon"
 unsafe_code = "deny"
 
 [workspace.lints.clippy]
-# Copies and allocations nothing needs.
+# Copies and allocations nothing needs. Only lints from clippy's settled
+# groups: its `nursery` ones (`redundant_clone` among them) find different
+# things from one Rust release to the next, and CI runs the newest.
 assigning_clones = "warn"
 implicit_clone = "warn"
 inefficient_to_string = "warn"
-needless_collect = "warn"
-or_fun_call = "warn"
-redundant_clone = "warn"
 # Leftovers of debugging.
 dbg_macro = "warn"
 todo = "warn"
