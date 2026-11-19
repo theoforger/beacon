@@ -203,3 +203,43 @@ fn an_episode_opened_paused_buffers_without_playing() {
     });
     assert!(player.position().unwrap() >= Duration::from_secs(10));
 }
+
+/// Run `context` for `ms` milliseconds, leaving the events where they are.
+fn settle(context: &glib::MainContext, ms: u64) {
+    let until = Instant::now() + Duration::from_millis(ms);
+    while Instant::now() < until {
+        while context.iteration(false) {}
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn held_whole(event: &PlayerEvent) -> bool {
+    matches!(event, PlayerEvent::Buffered(share) if *share >= 0.999)
+}
+
+/// Every episode opened says how much of it is held, even when it is held
+/// as whole as the one before: the app preloads the next one only once it
+/// hears so.
+#[test]
+fn each_episode_opened_reports_what_it_holds() {
+    let context = glib::MainContext::new();
+    let _guard = context.acquire().unwrap();
+    let uri = fixture_uri();
+    let (player, events) = player(&context);
+    player.open_paused(&uri, Duration::ZERO);
+    run_until(&context, &events, held_whole);
+
+    // Preloaded, then played: the slot it waited in holds it whole already.
+    let next = format!("{uri}?next");
+    player.preload(Some(&next));
+    settle(&context, 500);
+    while events.try_recv().is_ok() {}
+    player.load(&next, Duration::ZERO);
+    assert_eq!(player.active_slot(), 1);
+    run_until(&context, &events, held_whole);
+
+    // Opened afresh in the playing slot.
+    player.load(&format!("{uri}?again"), Duration::ZERO);
+    run_until(&context, &events, held_whole);
+    player.stop();
+}

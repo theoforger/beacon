@@ -70,6 +70,9 @@ pub struct Player {
     /// Where to seek once the stream is ready: seeking before it has
     /// prerolled is not reliable.
     start: Arc<Mutex<Option<gst::ClockTime>>>,
+    /// How many episodes have been opened to play, so how much each holds
+    /// is reported afresh, even when it is the same as the last one's.
+    opened: Arc<AtomicUsize>,
     on_event: OnEvent,
 }
 
@@ -106,11 +109,14 @@ impl Player {
     }
 
     /// Report how much of the playing episode the player holds, when it
-    /// changes, for as long as the player lasts.
+    /// changes or another episode is opened, for as long as the player
+    /// lasts.
     fn report_buffered(&self, context: &glib::MainContext) {
         let plays = self.slots.each_ref().map(|slot| slot.play.downgrade());
         let (active, emit) = (self.active.clone(), self.on_event.clone());
+        let opened = self.opened.clone();
         let last = Cell::new(-1.0);
+        let seen = Cell::new(opened.load(Ordering::SeqCst));
         let source = glib::timeout_source_new(
             BUFFERED_INTERVAL,
             Some("beacon-buffered"),
@@ -119,6 +125,11 @@ impl Player {
                 let Some(play) = plays[active.load(Ordering::SeqCst) % 2].upgrade() else {
                     return glib::ControlFlow::Break;
                 };
+                // A new episode: what it holds is news, however much.
+                let now = opened.load(Ordering::SeqCst);
+                if seen.replace(now) != now {
+                    last.set(-1.0);
+                }
                 if let Some(share) = buffering::buffered(&play)
                     && (share - last.get()).abs() >= 0.001
                 {
@@ -154,6 +165,7 @@ impl Player {
             slots,
             active,
             start,
+            opened: Arc::default(),
             on_event,
         };
         player.report_buffered(context);
@@ -180,6 +192,7 @@ impl Player {
     }
 
     fn open_at(&self, uri: &str, start: Duration, play: bool) {
+        self.opened.fetch_add(1, Ordering::SeqCst);
         if let Ok(mut pending) = self.start.lock() {
             *pending = (!start.is_zero()).then(|| clock_time(start));
         }
