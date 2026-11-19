@@ -110,7 +110,7 @@ pub fn parse_feed(bytes: &[u8]) -> Result<ParsedFeed, FeedError> {
     let episodes = channel
         .items()
         .iter()
-        .map(|item| parse_item(item, &channel))
+        .filter_map(|item| parse_item(item, &channel))
         .collect();
     Ok(ParsedFeed { show, episodes })
 }
@@ -138,7 +138,10 @@ fn show_info(channel: &Channel) -> ShowInfo {
     }
 }
 
-fn parse_item(item: &Item, channel: &Channel) -> ParsedEpisode {
+/// The episode an item describes, or `None` for an item with nothing to
+/// tell it apart from others (no GUID, audio, link or title), which has
+/// nothing to show or play either.
+fn parse_item(item: &Item, channel: &Channel) -> Option<ParsedEpisode> {
     let itunes = item.itunes_ext();
     let extensions = Extensions::new(item.extensions(), channel.namespaces());
 
@@ -155,8 +158,7 @@ fn parse_item(item: &Item, channel: &Channel) -> ParsedEpisode {
     let guid = non_empty(item.guid().map(rss::Guid::value))
         .or_else(|| enclosure.as_ref().map(|e| e.url.to_string()))
         .or_else(|| non_empty(item.link()))
-        .or_else(|| non_empty(item.title()))
-        .unwrap_or_default();
+        .or_else(|| non_empty(item.title()))?;
 
     let podcast_season = extensions.first(PODCAST, "season");
     let season = itunes
@@ -200,7 +202,7 @@ fn parse_item(item: &Item, channel: &Channel) -> ParsedEpisode {
         .first(PSC, "chapters")
         .map(namespaces::psc_chapters)
         .unwrap_or_default();
-    ParsedEpisode { info, chapters }
+    Some(ParsedEpisode { info, chapters })
 }
 
 fn non_empty(value: Option<&str>) -> Option<String> {
@@ -323,6 +325,21 @@ mod tests {
         .unwrap();
         assert_eq!(feed.episodes[0].info.duration, None);
         assert_eq!(feed.episodes[1].info.duration, None);
+    }
+
+    #[test]
+    fn items_with_nothing_to_tell_them_apart_are_left_out() {
+        let feed = parse_feed(
+            br#"<rss version="2.0"><channel>
+              <title>T</title>
+              <item><description>A note</description></item>
+              <item><description>Another</description></item>
+              <item><title>Kept</title></item>
+            </channel></rss>"#,
+        )
+        .unwrap();
+        let guids: Vec<_> = feed.episodes.iter().map(|e| e.info.guid.as_str()).collect();
+        assert_eq!(guids, ["Kept"]);
     }
 
     #[test]
