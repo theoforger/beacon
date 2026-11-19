@@ -177,7 +177,9 @@ fn parse_item(item: &Item, channel: &Channel) -> ParsedEpisode {
         published: item.pub_date().and_then(parse_date),
         duration: itunes
             .and_then(|i| i.duration.as_deref())
-            .and_then(parse_npt),
+            .and_then(parse_npt)
+            // Feeds that do not know the length often write 0.
+            .filter(|d| !d.is_zero()),
         enclosure,
         season,
         number: itunes
@@ -307,6 +309,20 @@ mod tests {
         assert_eq!(two.guid, "https://example.com/2.mp3");
         assert_eq!(two.enclosure.as_ref().unwrap().length, None);
         assert_eq!(two.season, None);
+    }
+
+    #[test]
+    fn a_zero_duration_is_unknown() {
+        let feed = parse_feed(
+            br#"<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel>
+              <title>T</title>
+              <item><guid>a</guid><itunes:duration>0</itunes:duration></item>
+              <item><guid>b</guid><itunes:duration>00:00:00</itunes:duration></item>
+            </channel></rss>"#,
+        )
+        .unwrap();
+        assert_eq!(feed.episodes[0].info.duration, None);
+        assert_eq!(feed.episodes[1].info.duration, None);
     }
 
     #[test]

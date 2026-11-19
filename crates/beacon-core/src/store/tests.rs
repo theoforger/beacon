@@ -382,3 +382,17 @@ fn a_feed_keeps_what_identifies_its_stored_copy() {
     store.update_show(id, &ShowInfo::default(), now()).unwrap();
     assert_eq!(store.feed_validators(id).unwrap(), validators);
 }
+
+#[test]
+fn a_stored_zero_duration_reads_as_unknown() {
+    let (mut store, show) = store_with_show();
+    store
+        .sync_episodes(show, &[episode("a", "A", 1)], now())
+        .unwrap();
+    // As saved before a zero length was read as unknown.
+    store
+        .conn
+        .execute("UPDATE episodes SET duration_secs = 0", [])
+        .unwrap();
+    assert_eq!(store.episodes(show).unwrap()[0].info.duration, None);
+}

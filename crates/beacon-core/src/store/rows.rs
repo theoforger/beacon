@@ -71,8 +71,11 @@ pub(super) fn episode_from_row(row: &Row) -> rusqlite::Result<Episode> {
             title: row.get(3)?,
             description: row.get(4)?,
             published: row.get(5)?,
+            // A length of 0 means the feed did not know it (as kept before
+            // feeds' zero lengths were read as unknown).
             duration: row
                 .get::<_, Option<i64>>(6)?
+                .filter(|&s| s > 0)
                 .map(|s| Duration::from_secs(s as u64)),
             enclosure: match enclosure_url {
                 Some(url) => Some(Enclosure {
