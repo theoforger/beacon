@@ -191,7 +191,8 @@ fn parse_item(item: &Item, channel: &Channel) -> Option<ParsedEpisode> {
                     .first(PODCAST, "episode")
                     .and_then(|e| e.value.as_deref())
             })
-            .and_then(|n| n.trim().parse().ok()),
+            .and_then(|n| n.trim().parse::<f32>().ok())
+            .filter(|n| n.is_finite() && *n >= 0.0),
         image_url: url(itunes.and_then(|i| i.image.as_deref())),
         chapters_url: url(extensions
             .first(PODCAST, "chapters")
@@ -340,6 +341,24 @@ mod tests {
         .unwrap();
         let guids: Vec<_> = feed.episodes.iter().map(|e| e.info.guid.as_str()).collect();
         assert_eq!(guids, ["Kept"]);
+    }
+
+    #[test]
+    fn episode_and_season_numbers_must_be_real_counts() {
+        let feed = parse_feed(
+            br#"<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel>
+              <title>T</title>
+              <item><guid>a</guid><itunes:episode>inf</itunes:episode><itunes:season>inf</itunes:season></item>
+              <item><guid>b</guid><itunes:episode>NaN</itunes:episode><itunes:season>NaN</itunes:season></item>
+              <item><guid>c</guid><itunes:episode>-3</itunes:episode><itunes:season>-1</itunes:season></item>
+              <item><guid>d</guid><itunes:episode>1e40</itunes:episode></item>
+              <item><guid>e</guid><itunes:episode>2.5</itunes:episode></item>
+            </channel></rss>"#,
+        )
+        .unwrap();
+        let numbers: Vec<_> = feed.episodes.iter().map(|e| e.info.number).collect();
+        assert_eq!(numbers, [None, None, None, None, Some(2.5)]);
+        assert!(feed.episodes.iter().all(|e| e.info.season.is_none()));
     }
 
     #[test]
