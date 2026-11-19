@@ -51,9 +51,8 @@ impl App {
                 self.reload(Parts::NEW);
             }
             ContentOutput::ShowPrefsChanged(id, prefs) => {
-                self.job(Parts::PAGE, false, move |store| {
-                    store.set_show_prefs(id, prefs)
-                });
+                let parts = Parts::show_prefs(id, self.source);
+                self.job(parts, false, move |store| store.set_show_prefs(id, prefs));
             }
             ContentOutput::MarkAll(id, played) => {
                 if let Some(now) = self.now() {

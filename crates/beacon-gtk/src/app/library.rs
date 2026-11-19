@@ -105,6 +105,19 @@ impl Parts {
         search: true,
         ..Parts::NONE
     };
+
+    /// A show's filters changed: its page, and the Queue's Next from (and
+    /// a search of it) when the playing episode came from that show, whose
+    /// filters decide what follows it.
+    pub(super) fn show_prefs(show: ShowId, source: Option<Source>) -> Parts {
+        let follows = source == Some(Source::Show(show));
+        Parts {
+            page: true,
+            queue: follows,
+            search: follows,
+            ..Parts::NONE
+        }
+    }
 }
 
 /// What a job needs to know about the window, captured when it starts.
@@ -436,6 +449,15 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_shows_filters_reload_the_queue_when_it_plays_from_that_show() {
+        let parts = Parts::show_prefs(ShowId(1), Some(Source::Show(ShowId(1))));
+        assert!(parts.page && parts.queue && parts.search);
+        let parts = Parts::show_prefs(ShowId(1), Some(Source::Show(ShowId(2))));
+        assert_eq!(parts, Parts::PAGE);
+        assert_eq!(Parts::show_prefs(ShowId(1), Some(Source::New)), Parts::PAGE);
+    }
 
     #[test]
     fn an_open_survives_a_reload_that_supersedes_it() {
