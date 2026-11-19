@@ -450,3 +450,81 @@ async fn log_out_revokes_the_app_password() {
         .unwrap();
     assert_eq!(revoke.calls_async().await, 1);
 }
+
+/// The server's time, `secs` from now, as an action's date.
+fn server_time(secs: i64) -> (i64, String) {
+    let time = Utc::now() + chrono::Duration::seconds(secs);
+    (
+        time.timestamp(),
+        time.format("%Y-%m-%dT%H:%M:%S").to_string(),
+    )
+}
+
+#[tokio::test]
+async fn pushed_actions_are_dated_no_earlier_than_the_server_time_just_before() {
+    let server = MockServer::start_async().await;
+    let feed = server.url("/feed.xml");
+    server
+        .mock_async(|when, then| {
+            when.method(GET).path("/feed.xml");
+            then.status(200).body(fixture("plain.xml", &server));
+        })
+        .await;
+    let Setup {
+        service, library, ..
+    } = setup();
+    // Synced before; then a show subscribed to and a position here.
+    sign_in(&library, &server);
+    library.with_store(|store| {
+        store
+            .finish_sync(store.pending_mark().unwrap(), 1000, 2000, now())
+            .unwrap();
+    });
+    let show = library
+        .subscribe(&Url::parse(&feed).unwrap())
+        .await
+        .unwrap();
+    library.with_store(|store| {
+        let episode = store.episodes(show).unwrap().pop().unwrap();
+        store
+            .set_position(episode.id, Duration::from_secs(300))
+            .unwrap();
+    });
+
+    // The server's clock runs ahead of this one, and moves on between the
+    // fetch and the push; another device may have fetched meanwhile.
+    let (fetched, _) = server_time(1000);
+    let (pushed_at, pushed_date) = server_time(2000);
+    for path in ["subscriptions", "episode_action"] {
+        server
+            .mock_async(|when, then| {
+                when.method(GET).path(format!("{API}/{path}"));
+                then.status(200).body(format!(
+                    r#"{{"add": [], "remove": [], "actions": [], "timestamp": {fetched}}}"#
+                ));
+            })
+            .await;
+    }
+    server
+        .mock_async(|when, then| {
+            when.method(POST)
+                .path(format!("{API}/subscription_change/create"));
+            then.status(200)
+                .body(format!(r#"{{"timestamp": {pushed_at}}}"#));
+        })
+        .await;
+    let actions = server
+        .mock_async(|when, then| {
+            when.method(POST)
+                .path(format!("{API}/episode_action/create"))
+                .body_includes(format!(r#""timestamp":"{pushed_date}""#));
+            then.status(200)
+                .body(format!(r#"{{"timestamp": {pushed_at}}}"#));
+        })
+        .await;
+
+    let summary = service.sync(&backend(&server)).await.unwrap();
+
+    assert_eq!(summary.sent_actions, 1);
+    assert_eq!(actions.calls_async().await, 1, "dated with the push's time");
+}

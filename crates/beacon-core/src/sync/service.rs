@@ -113,8 +113,34 @@ impl SyncService {
                 Applied::Unmatched(None) => summary.dropped += 1,
             }
         }
+
+        // 3. Push, leaving out what the server already has, straight after
+        // the fetch: another device fetching meanwhile takes the server's
+        // time as its `since`, and an action dated before that never
+        // reaches it. Each action is dated no earlier than the latest time
+        // the server has given.
+        let mut server_time = update.timestamp;
+        let mut changes = library.with_store(|store| store.pending_subscriptions(mark))?;
+        let server = &subscriptions.changes;
+        changes.add.retain(|feed| !server.add.contains(feed));
+        changes.remove.retain(|feed| !server.remove.contains(feed));
+        if !changes.is_empty() {
+            let accepted = backend.push_subscriptions(&changes).await?;
+            server_time = server_time.max(accepted);
+            summary.sent_subscriptions = changes.add.len() + changes.remove.len();
+        }
+        let plays = library.with_store(|store| store.pending_plays(mark))?;
+        for chunk in plays.chunks(ACTIONS_PER_REQUEST) {
+            let actions: Vec<EpisodeAction> =
+                chunk.iter().map(|play| play.action(server_time)).collect();
+            let accepted = backend.push_episode_actions(&actions).await?;
+            server_time = server_time.max(accepted);
+            summary.sent_actions += actions.len();
+        }
+
         // An episode the feed has gained since the last refresh: refresh
-        // its show once, then try again.
+        // its show once, then try again. After the push, which a slow feed
+        // would otherwise hold up.
         let stale: HashSet<ShowId> = unmatched.iter().map(|(show, _)| *show).collect();
         for show in stale {
             // A feed that cannot be fetched leaves its actions unmatched.
@@ -126,25 +152,6 @@ impl SyncService {
                 Applied::Same(_) | Applied::LocalNewer => {}
                 Applied::Unmatched(_) => summary.dropped += 1,
             }
-        }
-
-        // 3. Push, leaving out what the server already has.
-        let mut changes = library.with_store(|store| store.pending_subscriptions(mark))?;
-        let server = &subscriptions.changes;
-        changes.add.retain(|feed| !server.add.contains(feed));
-        changes.remove.retain(|feed| !server.remove.contains(feed));
-        if !changes.is_empty() {
-            backend.push_subscriptions(&changes).await?;
-            summary.sent_subscriptions = changes.add.len() + changes.remove.len();
-        }
-        let actions: Vec<EpisodeAction> = library
-            .with_store(|store| store.pending_plays(mark))?
-            .iter()
-            .map(|play| play.action(update.timestamp))
-            .collect();
-        for chunk in actions.chunks(ACTIONS_PER_REQUEST) {
-            backend.push_episode_actions(chunk).await?;
-            summary.sent_actions += chunk.len();
         }
 
         // 4. Clear what was sent; the server's times, less a second, are
