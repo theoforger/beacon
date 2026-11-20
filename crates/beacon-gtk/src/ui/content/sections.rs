@@ -77,7 +77,8 @@ pub(super) fn swap_in(
 }
 
 /// New's selection mode, on the root page, entered from `select`. The
-/// search bar closes and stops catching typing meanwhile.
+/// search bar closes and stops catching typing meanwhile, also after a
+/// deeper page.
 pub(super) fn attach_new_selection(
     toolbar: &adw::ToolbarView,
     header: &adw::HeaderBar,
@@ -88,16 +89,30 @@ pub(super) fn attach_new_selection(
     on_change: OnChange,
 ) {
     selection_bar::attach(toolbar, header, select, selection, on_change);
-    let search_bar = search_bar.clone();
-    let navigation = navigation.clone();
+    let bar = search_bar.clone();
+    let nav = navigation.clone();
     selection.connect_changed(move |selection| {
         if selection.is_active() {
-            search_bar.set_search_mode(false);
-            search_bar.set_key_capture_widget(None::<&gtk::Widget>);
-        } else if navigation.visible_page_tag().as_deref() == Some(ROOT_TAG) {
-            search_bar.set_key_capture_widget(navigation.root().as_ref());
+            bar.set_search_mode(false);
         }
+        capture_typing(&bar, &nav, selection);
     });
+    // Back to the root page in selection mode, typing stays with the
+    // selection. This runs after the page change's own handler
+    // (`build.rs`), which hands typing to the root page's search bar.
+    let bar = search_bar.clone();
+    let selection = selection.clone();
+    navigation.connect_visible_page_notify(move |nav| capture_typing(&bar, nav, &selection));
+}
+
+/// Typing opens the search bar only on the root page, and not in
+/// selection mode.
+fn capture_typing(bar: &gtk::SearchBar, navigation: &adw::NavigationView, selection: &Selection) {
+    let on_root = navigation.visible_page_tag().as_deref() == Some(ROOT_TAG);
+    let window = (on_root && !selection.is_active())
+        .then(|| navigation.root())
+        .flatten();
+    bar.set_key_capture_widget(window.as_ref());
 }
 
 /// While feeds refresh, a thin bar pulses along the top of the content,

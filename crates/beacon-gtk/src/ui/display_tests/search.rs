@@ -25,7 +25,7 @@ use crate::ui::models::SearchResults;
 use crate::ui::models::{ShowCard, ShowPageData};
 use crate::ui::show_page::{PageKind, ShowPage, ShowPageInput, ShowPageOutput};
 
-fn wait(ms: u64) {
+pub(super) fn wait(ms: u64) {
     let until = std::time::Instant::now() + Duration::from_millis(ms);
     run_until(|| std::time::Instant::now() > until);
 }

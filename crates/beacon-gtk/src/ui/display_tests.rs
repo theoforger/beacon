@@ -171,6 +171,7 @@ fn widgets_lay_out_as_designed() {
     long_lists_make_rows_only_for_the_screen();
     seasons_fold_away_their_episodes();
     stale::the_add_page_searches_words_again_after_a_feed();
+    stale::back_from_a_deeper_page_keeps_selection_mode_from_search();
 }
 
 /// A list of thousands of episodes makes rows for about a screenful, and
