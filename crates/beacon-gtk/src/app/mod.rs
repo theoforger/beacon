@@ -210,9 +210,9 @@ pub struct App {
     /// Export Subscriptions, available once there is something to export.
     export: gio::SimpleAction,
     /// The search showing: of a section's own list, with the section
-    /// (`search`), or of the podcast page (`show_search`).
+    /// (`search`), or of the podcast page, with its show (`show_search`).
     search: Option<(String, Location)>,
-    show_search: Option<String>,
+    show_search: Option<(ShowId, String)>,
 }
 
 impl App {

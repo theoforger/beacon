@@ -267,6 +267,15 @@ fn queue(store: &Store, context: &Context) -> Result<QueueData, StoreError> {
     )
 }
 
+/// The podcast page's search, when it is of the show on the page: one of
+/// a show left behind does not narrow the next.
+fn page_query(page: Option<ShowId>, search: &Option<(ShowId, String)>) -> Option<String> {
+    search
+        .as_ref()
+        .filter(|(show, _)| Some(*show) == page)
+        .map(|(_, query)| query.clone())
+}
+
 /// A section's episodes, in the order its view shows them, for its search.
 fn section_episodes(
     store: &Store,
@@ -302,7 +311,7 @@ impl App {
             after: self.after,
             source: self.source,
             search: self.search.clone(),
-            show_search: self.show_search.clone(),
+            show_search: page_query(self.last_show, &self.show_search),
         })
     }
 
@@ -444,6 +453,17 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_shows_search_narrows_only_its_own_page() {
+        let search = Some((ShowId(1), "salt".to_owned()));
+        assert_eq!(
+            page_query(Some(ShowId(1)), &search).as_deref(),
+            Some("salt")
+        );
+        assert_eq!(page_query(Some(ShowId(2)), &search), None);
+        assert_eq!(page_query(None, &search), None);
+    }
 
     #[test]
     fn news_filters_reload_its_search() {

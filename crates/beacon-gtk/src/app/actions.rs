@@ -81,7 +81,13 @@ impl App {
                     self.reload(Parts::SEARCH);
                 }
             }
-            ContentOutput::Search(SearchScope::Show(_), query) => {
+            ContentOutput::Search(SearchScope::Show(show), query) => {
+                // A show's search bar closing as another show opens on its
+                // page changes nothing.
+                if self.last_show != Some(show) {
+                    return;
+                }
+                let query = query.map(|q| (show, q));
                 if self.show_search != query {
                     self.show_search = query;
                     self.reload(Parts::PAGE);
@@ -199,8 +205,17 @@ impl App {
     }
 
     pub(super) fn open_show(&mut self, id: ShowId) {
-        self.last_show = Some(id);
+        self.set_last_show(id);
         self.job(Parts::PAGE, true, |_| Ok(()));
+    }
+
+    /// The podcast page shows `id` from now on; another show's search
+    /// does not carry over to it.
+    fn set_last_show(&mut self, id: ShowId) {
+        if self.last_show != Some(id) {
+            self.show_search = None;
+        }
+        self.last_show = Some(id);
     }
 
     fn confirm_unsubscribe(&self, id: ShowId, root: &adw::ApplicationWindow) {
@@ -259,7 +274,7 @@ impl App {
         self.content.send(ContentInput::SubscribeDone);
         match result {
             Ok(id) => {
-                self.last_show = Some(id);
+                self.set_last_show(id);
                 // The toast names the show once its page has loaded.
                 self.subscribed_toast = Some(id);
                 self.job(Parts::ALL, true, |_| Ok(()));
