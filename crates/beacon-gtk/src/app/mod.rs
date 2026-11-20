@@ -9,6 +9,7 @@ mod actions;
 mod controls;
 mod directory;
 pub(crate) mod downloads;
+mod fade;
 mod library;
 mod lists;
 mod loaders;
@@ -249,7 +250,7 @@ impl App {
             AppMsg::Player(event) => self.player_event(event),
             AppMsg::Bar(output) => self.bar_output(output),
             AppMsg::Media(control) => self.media_control(control, root),
-            AppMsg::SleepTimerDone => self.end_sleep_timer(),
+            AppMsg::SleepTimerDone => self.sleep_timer_done(),
             AppMsg::NetworkChanged => {
                 self.buffer_restored();
                 self.preload_next();

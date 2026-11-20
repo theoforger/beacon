@@ -9,8 +9,9 @@ use std::time::{Duration, Instant};
 
 use beacon_core::model::EpisodeId;
 use beacon_core::playback::{self, SleepTimer};
-use gtk::{gio::prelude::*, glib};
+use gtk::gio::prelude::*;
 
+use super::fade::Fades;
 use super::library::Parts;
 use super::loaders;
 use super::{App, AppCommand, AppMsg};
@@ -63,6 +64,7 @@ pub struct Sleep {
     timer: SleepTimer,
     since: Option<Instant>,
     fading: bool,
+    fades: Fades,
 }
 
 impl App {
@@ -122,11 +124,10 @@ impl App {
                 self.remember("volume", volume);
             }
             PlayerBarOutput::SleepTimer(timer) => {
-                self.sleep = Sleep {
-                    timer,
-                    since: timer.length().map(|_| Instant::now()),
-                    fading: false,
-                };
+                // A fade under way stops, and playback carries on.
+                self.cancel_fade();
+                self.sleep.timer = timer;
+                self.sleep.since = timer.length().map(|_| Instant::now());
                 self.bar.send(PlayerBarInput::SleepTimer(timer));
             }
             PlayerBarOutput::OpenDetails => {
@@ -214,21 +215,42 @@ impl App {
             return;
         };
         self.sleep.fading = true;
-        let volume = self.settings.double("volume");
-        let started = Instant::now();
+        // The volume chosen, read as the fade goes: one chosen during the
+        // fade is the one it fades from, and the one restored after it.
+        let settings = self.settings.clone();
+        let chosen = move || settings.double("volume");
         let input = self.sender.clone();
-        glib::timeout_add_local(FADE_STEP, move || {
-            let elapsed = started.elapsed();
-            if elapsed >= playback::FADE {
+        let lower = player.clone();
+        self.sleep.fades.start(
+            playback::FADE,
+            FADE_STEP,
+            chosen.clone(),
+            move |volume| lower.set_volume(volume),
+            move || {
                 player.pause();
                 // The next play starts at the volume chosen, not silent.
-                player.set_volume(volume);
+                player.set_volume(chosen());
                 input.input(AppMsg::SleepTimerDone);
-                return glib::ControlFlow::Break;
-            }
-            player.set_volume(playback::fade_volume(volume, elapsed));
-            glib::ControlFlow::Continue
-        });
+            },
+        );
+    }
+
+    /// Stop the sleep timer's fade, if it is under way, back at the volume
+    /// chosen.
+    fn cancel_fade(&mut self) {
+        if !std::mem::take(&mut self.sleep.fading) {
+            return;
+        }
+        self.sleep.fades.cancel();
+        if let Some(player) = &self.player {
+            player.set_volume(self.settings.double("volume"));
+        }
+    }
+
+    /// The sleep timer's fade ended in a pause.
+    pub(super) fn sleep_timer_done(&mut self) {
+        self.sleep.fading = false;
+        self.end_sleep_timer();
     }
 
     /// Whether the sleep timer stops playback when this episode ends.
@@ -241,7 +263,9 @@ impl App {
         if self.sleep.timer == SleepTimer::Off {
             return;
         }
-        self.sleep = Sleep::default();
+        // A fade under way, the episode having ended during it, goes on.
+        self.sleep.timer = SleepTimer::Off;
+        self.sleep.since = None;
         self.bar.send(PlayerBarInput::SleepTimer(SleepTimer::Off));
     }
 
