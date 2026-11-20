@@ -172,6 +172,7 @@ fn widgets_lay_out_as_designed() {
     seasons_fold_away_their_episodes();
     stale::the_add_page_searches_words_again_after_a_feed();
     stale::back_from_a_deeper_page_keeps_selection_mode_from_search();
+    stale::a_new_preview_starts_with_its_seasons_open();
 }
 
 /// A list of thousands of episodes makes rows for about a screenful, and

@@ -281,6 +281,11 @@ impl ShowPage {
                 parts.download_all.set_enabled(!data.to_download.is_empty());
             }
             PageKind::Preview => {
+                // Every preview stands in with the same show id, so the
+                // folds of the show before are not this one's.
+                if shown.as_ref().map(|(url, _)| url) != Some(&data.show.feed_url) {
+                    parts.folding.folded.borrow_mut().clear();
+                }
                 let store = imp.preview.borrow().as_ref().map(|(s, _)| s.is_some());
                 parts.view_in_store.set_enabled(store.unwrap_or(false));
                 self.show_subscribe();

@@ -5,13 +5,19 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use beacon_core::model::{Season, Show};
+use chrono::Utc;
 use gtk::prelude::*;
 
 use super::search::{directory_item, wait};
-use super::{first, run_until, window};
+use super::{count, episode, first, run_until, window};
 use crate::navigation::Location;
 use crate::ui::add_page::{AddPage, AddPageInput, AddPageOutput};
 use crate::ui::content::{Content, ContentInput};
+use crate::ui::models::{SeasonItems, ShowPageData};
+use crate::ui::show_page::preview_data::PREVIEW_SHOW;
+use crate::ui::show_page::{PageKind, ShowPage, ShowPageInput};
+use crate::ui::widgets::episode_row::EpisodeRow;
 
 /// Words searched, then a feed address pasted over them, then the same
 /// words pasted again: the page searches them again (or shows their
@@ -81,5 +87,57 @@ pub(super) fn back_from_a_deeper_page_keeps_selection_mode_from_search() {
         bar.key_capture_widget().is_some(),
         "out of it, typing searches"
     );
+    window.destroy();
+}
+
+/// A previewed show with one season of three episodes, at `feed`.
+fn preview(feed: &str) -> ShowPageData {
+    ShowPageData {
+        show: Show {
+            id: PREVIEW_SHOW,
+            feed_url: feed.parse().expect("a URL"),
+            info: Default::default(),
+            cover_path: None,
+            subscribed_at: Utc::now(),
+            last_refreshed_at: None,
+        },
+        prefs: Default::default(),
+        seasons: Some(vec![SeasonItems {
+            season: Some(Season {
+                number: 1,
+                name: None,
+            }),
+            episodes: (1..=3).map(|id| episode(id, Some(1))).collect(),
+        }]),
+        episodes: Vec::new(),
+        all_played: false,
+        to_download: Vec::new(),
+        query: None,
+    }
+}
+
+/// A season folded in one show's preview is not folded in the next
+/// show's, though every preview stands in with the same show id.
+pub(super) fn a_new_preview_starts_with_its_seasons_open() {
+    let page = ShowPage::new(&gtk::ToggleButton::new(), PageKind::Preview);
+    let nav = adw::NavigationView::new();
+    nav.push(&page);
+    let window = window(&nav);
+    let rows = || count::<EpisodeRow>(page.upcast_ref());
+    let show = |feed: &str| {
+        page.send(ShowPageInput::Preview(Box::new(preview(feed)), None));
+        page.send(ShowPageInput::PreviewLoaded(Ok(Box::new(preview(feed)))));
+    };
+    show("https://example.com/one.xml");
+    run_until(|| rows() == 3);
+    assert_eq!(rows(), 3);
+    first::<gtk::Expander>(page.upcast_ref())
+        .expect("season 1 has a heading")
+        .set_expanded(false);
+    run_until(|| rows() == 0);
+    assert_eq!(rows(), 0, "folded");
+    show("https://example.com/two.xml");
+    run_until(|| rows() == 3);
+    assert_eq!(rows(), 3, "another show's season starts open");
     window.destroy();
 }
