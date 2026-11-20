@@ -147,7 +147,10 @@ impl AddPage {
             // before Enter or Search.
             AddPageInput::TextChanged => {
                 let typed = classify(&self.parts().entry.text());
-                if typed == Typed::Empty {
+                // An empty field or a feed address leaves the results:
+                // the same words again search again, and an answer still
+                // on its way no longer covers the feed row.
+                if matches!(typed, Typed::Empty | Typed::Feed(_)) {
                     imp.pending.replace(None);
                 }
                 imp.typed.replace(Some(typed));

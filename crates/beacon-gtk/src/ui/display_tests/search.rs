@@ -170,7 +170,7 @@ pub(super) fn the_podcast_page_searches_its_episodes() {
     window.destroy();
 }
 
-fn directory_item(title: &str) -> DirectoryItem {
+pub(super) fn directory_item(title: &str) -> DirectoryItem {
     DirectoryItem {
         show: DirectoryShow {
             id: 1,

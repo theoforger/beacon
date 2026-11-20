@@ -24,6 +24,7 @@ use crate::ui::widgets::play_button;
 
 mod import;
 mod search;
+mod stale;
 
 /// The narrowest window Beacon supports.
 const NARROWEST: i32 = 360;
@@ -169,6 +170,7 @@ fn widgets_lay_out_as_designed() {
     narrow_rows_leave_out_play_and_shrink_the_cover();
     long_lists_make_rows_only_for_the_screen();
     seasons_fold_away_their_episodes();
+    stale::the_add_page_searches_words_again_after_a_feed();
 }
 
 /// A list of thousands of episodes makes rows for about a screenful, and
