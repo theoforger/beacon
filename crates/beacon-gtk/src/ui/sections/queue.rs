@@ -19,18 +19,31 @@ use crate::ui::widgets::episode_list::Entry;
 pub fn listing(data: &QueueData) -> Listing {
     Listing {
         entries: entries(data),
-        items: data
-            .now_playing
-            .iter()
-            .chain(&data.queued)
-            .chain(&data.from_source)
-            .cloned()
-            .collect(),
+        items: drawn(data),
         empty: (
             gettext("Queue Is Empty"),
             gettext("Add episodes to the queue to play them next"),
         ),
     }
+}
+
+/// The episodes the Queue draws, in its order: what selection and its
+/// search take. Next from only under a list's name, and nothing at all
+/// when nothing plays and nothing is queued, as `entries` draws it.
+pub fn drawn(data: &QueueData) -> Vec<EpisodeItem> {
+    if data.now_playing.is_none() && data.queued.is_empty() {
+        return Vec::new();
+    }
+    let from_source = match data.source_name {
+        Some(_) => data.from_source.as_slice(),
+        None => &[],
+    };
+    data.now_playing
+        .iter()
+        .chain(&data.queued)
+        .chain(from_source)
+        .cloned()
+        .collect()
 }
 
 /// The groups as list entries, with New's spacing: 32px above the first
@@ -158,6 +171,37 @@ mod tests {
                 .iter()
                 .any(|e| matches!(e, Entry::QueueCard { items, .. } if items.len() == 2))
         );
+    }
+
+    fn ids(items: &[EpisodeItem]) -> Vec<i64> {
+        items.iter().map(|i| i.episode.id.0).collect()
+    }
+
+    #[test]
+    fn select_all_and_search_take_only_the_episodes_drawn() {
+        // Nothing plays and nothing is queued: Queue Is Empty, even with a
+        // list to carry on from.
+        let empty = QueueData {
+            from_source: vec![episode(4, 10)],
+            source_name: Some("New".into()),
+            ..Default::default()
+        };
+        assert_eq!(ids(&listing(&empty).items), Vec::<i64>::new());
+        // A list without a name draws no Next from.
+        let nameless = QueueData {
+            now_playing: Some(episode(1, 30)),
+            from_source: vec![episode(4, 10)],
+            ..Default::default()
+        };
+        assert_eq!(ids(&listing(&nameless).items), [1]);
+        let full = QueueData {
+            now_playing: Some(episode(1, 30)),
+            queued: vec![episode(2, 45)],
+            from_source: vec![episode(4, 10)],
+            source_name: Some("New".into()),
+            next: None,
+        };
+        assert_eq!(ids(&listing(&full).items), [1, 2, 4]);
     }
 
     #[test]

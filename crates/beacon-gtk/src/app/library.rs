@@ -281,15 +281,8 @@ fn section_episodes(
             .collect(),
         Location::Favorites => loaders::favorite_items(store)?,
         Location::Downloaded => loaders::downloaded_items(store)?,
-        Location::Queue => {
-            let queue = queue(store, context)?;
-            queue
-                .now_playing
-                .into_iter()
-                .chain(queue.queued)
-                .chain(queue.from_source)
-                .collect()
-        }
+        // Only what the Queue draws.
+        Location::Queue => crate::ui::sections::queue::drawn(&queue(store, context)?),
     })
 }
 
