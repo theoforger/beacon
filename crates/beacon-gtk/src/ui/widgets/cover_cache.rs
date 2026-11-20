@@ -93,6 +93,13 @@ pub fn device_pixels(width: i32, scale: f64) -> i32 {
     (f64::from(width) * scale).round() as i32
 }
 
+/// Forget every decoded cover, as after Clear Cache, so each is read
+/// again from its file.
+pub fn clear() {
+    TEXTURES.with_borrow_mut(|cache| *cache = Bounded::new(BYTES_KEPT));
+    FILLING.with_borrow_mut(HashMap::clear);
+}
+
 pub fn cached(key: &Key) -> Option<Option<SmoothTexture>> {
     TEXTURES.with_borrow_mut(|cache| cache.get(key).cloned())
 }

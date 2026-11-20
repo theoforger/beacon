@@ -192,6 +192,16 @@ impl Store {
         Ok(())
     }
 
+    /// Forget every feed's validators, so the next refresh reads each
+    /// feed in full (Fetch All Feeds Again).
+    pub fn forget_feed_validators(&self) -> Result<(), StoreError> {
+        self.conn.execute(
+            "UPDATE shows SET feed_etag = NULL, feed_last_modified = NULL",
+            [],
+        )?;
+        Ok(())
+    }
+
     /// The show's feed was fetched at `now` and had not changed.
     pub fn mark_refreshed(&self, id: ShowId, now: Timestamp) -> Result<(), StoreError> {
         self.conn.execute(

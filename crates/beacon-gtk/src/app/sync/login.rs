@@ -257,6 +257,30 @@ impl App {
     /// Log Out: forget the account first, so a sync still running stops
     /// and changes nothing more; then revoke the app password and forget
     /// the keyring item even if that fails, as Nextcloud's docs advise.
+    /// Erase All Data: sign out as Log Out does, but leave the library,
+    /// which is about to go. The work returned revokes the app password on
+    /// the server and forgets the keyring's copy.
+    pub(in crate::app) fn sign_out_for_erase(
+        &mut self,
+    ) -> impl std::future::Future<Output = ()> + Send + 'static {
+        let backend = self.sync.backend.take();
+        self.sync.account = None;
+        self.sync.on_close.set(false);
+        if let Some((source, _)) = self.sync.timer.take() {
+            source.remove();
+        }
+        async move {
+            if let Some(backend) = backend
+                && let Err(err) = nextcloud::revoke(&http_client(), backend.credentials()).await
+            {
+                tracing::warn!("could not revoke the app password: {err}");
+            }
+            if let Err(err) = keyring::forget().await {
+                tracing::warn!("could not forget the app password: {err}");
+            }
+        }
+    }
+
     pub(super) fn log_out(&mut self) {
         let backend = self.sync.backend.take();
         self.sync.account = None;

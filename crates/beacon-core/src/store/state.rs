@@ -239,6 +239,21 @@ impl Store {
         Ok(())
     }
 
+    /// Every show's filters and order back to their defaults (Reset
+    /// Preferences).
+    pub fn reset_show_prefs(&self) -> Result<(), StoreError> {
+        let prefs = ShowPrefs::default();
+        self.conn.execute(
+            "UPDATE shows SET episode_filter = ?1, sort_order = ?2, download_filter = ?3",
+            params![
+                prefs.played.key(),
+                prefs.order.key(),
+                prefs.downloaded.key()
+            ],
+        )?;
+        Ok(())
+    }
+
     /// Unsubscribe: the show, its episodes, chapters and queue entries go.
     /// Returns what went that the store does not hold: the episodes, and
     /// the files of those downloaded, for the caller to delete.

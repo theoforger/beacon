@@ -8,6 +8,7 @@ pub mod feeds;
 pub mod itunes;
 pub mod library;
 pub mod opml;
+pub mod storage;
 
 use std::time::Duration;
 

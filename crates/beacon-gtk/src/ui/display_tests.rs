@@ -164,6 +164,7 @@ fn widgets_lay_out_as_designed() {
     progress_needs_a_length();
     preferences_follow_settings();
     crate::ui::dialogs::sync_page::the_sync_page_shows_each_state();
+    crate::ui::dialogs::data_page::the_data_page_shows_its_state();
     import::an_import_shows_its_progress_in_the_bar();
     import::the_import_dialog_asks_for_a_file_then_lists_its_podcasts();
     import::the_export_dialog_lists_every_show_checked();
@@ -1096,7 +1097,8 @@ fn preferences_follow_settings() {
     let settings = gio::Settings::new_full(&schema, Some(&backend), None);
 
     let sync = crate::ui::dialogs::sync_page::SyncPage::default();
-    let dialog = crate::ui::dialogs::preferences::dialog(&settings, &sync);
+    let data = crate::ui::dialogs::data_page::DataPage::default();
+    let dialog = crate::ui::dialogs::preferences::dialog(&settings, &sync, &data);
     let host = window(&gtk::Box::new(gtk::Orientation::Vertical, 0));
     dialog.present(Some(&host));
     let until = std::time::Instant::now() + Duration::from_millis(200);
@@ -1125,6 +1127,10 @@ fn preferences_follow_settings() {
         panic!("two switches, found {}", switches.len());
     };
     let after = first::<adw::SpinRow>(dialog.upcast_ref()).expect("Delete After");
+    assert!(
+        first::<crate::ui::dialogs::data_page::DataPage>(dialog.upcast_ref()).is_some(),
+        "the Data page is there"
+    );
 
     assert!(!enabled.is_active(), "off by default");
     assert!(only_played.is_active(), "on by default");

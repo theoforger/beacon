@@ -36,6 +36,21 @@ fn main() {
         None => Window::new(app).present(),
     });
     app.run();
+    if app::relaunch_wanted() {
+        relaunch();
+    }
+}
+
+/// Erase All Data closed Beacon to start again empty: become a new Beacon,
+/// which erases everything before it opens the library. The old one's bus
+/// name goes with its connection, closed as this process is replaced.
+fn relaunch() {
+    use std::os::unix::process::CommandExt;
+
+    let err = std::process::Command::new("/proc/self/exe")
+        .args(std::env::args_os().skip(1))
+        .exec();
+    tracing::error!("could not start Beacon again: {err}");
 }
 
 fn setup_gettext() {

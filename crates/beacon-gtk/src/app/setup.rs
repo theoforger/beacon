@@ -15,8 +15,8 @@ use gtk::{gio, glib};
 
 use super::sender::AppSender;
 use super::{
-    App, AppMsg, AppWidgets, DETAILS_WIDTH, controls, directory, library, media, opml, playback,
-    sync, toast, window,
+    App, AppMsg, AppWidgets, DETAILS_WIDTH, controls, data, directory, library, media, opml,
+    playback, sync, toast, window,
 };
 use crate::config::APP_ID;
 use crate::navigation::Location;
@@ -50,10 +50,10 @@ impl App {
         bar.connect_output(move |output| s.input(AppMsg::Bar(output)));
         let (refresh_action, import_action, export_action) = add_actions(root, sender);
 
-        let library = Library::open(
-            &glib::user_data_dir().join("beacon"),
-            &glib::user_cache_dir().join("beacon"),
-        );
+        let settings = gio::Settings::new(APP_ID);
+        // Before the library opens, so nothing of it is held.
+        data::erase_if_pending(&settings);
+        let library = Library::open(&data::data_dir(), &data::cache_dir());
         let open_error = library.as_ref().err().map(errors::store);
         if let Err(err) = &library {
             tracing::error!("could not open the library: {err}");
@@ -64,7 +64,7 @@ impl App {
         let mut model = App {
             widgets,
             sender: sender.clone(),
-            settings: gio::Settings::new(APP_ID),
+            settings,
             sync: sync::Sync::new(library.as_ref()),
             library,
             last_show: None,
@@ -103,6 +103,7 @@ impl App {
             opml: opml::Opml::default(),
             import: import_action,
             export: export_action,
+            data_page: glib::WeakRef::new(),
         };
 
         // The details toggle and the pane stay in step whichever side changes.
@@ -223,6 +224,16 @@ fn add_actions(
     let s = sender.clone();
     refresh.connect_activate(move |_, _| s.input(AppMsg::Refresh));
     root.add_action(&refresh);
+    // Fetch All Feeds Again, from the Data page, is unavailable whenever
+    // Refresh is.
+    let fetch_again = gio::SimpleAction::new("fetch-all-again", None);
+    let s = sender.clone();
+    fetch_again.connect_activate(move |_, _| s.input(AppMsg::FetchAllAgain));
+    refresh
+        .bind_property("enabled", &fetch_again, "enabled")
+        .sync_create()
+        .build();
+    root.add_action(&fetch_again);
     let opml = |name: &str, message: fn() -> opml::OpmlMsg| {
         let action = gio::SimpleAction::new(name, None);
         let s = sender.clone();

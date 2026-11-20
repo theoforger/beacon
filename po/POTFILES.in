@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Files with translatable strings. Keep sorted.
 crates/beacon-gtk/src/app/actions.rs
+crates/beacon-gtk/src/app/data.rs
 crates/beacon-gtk/src/app/downloads.rs
 crates/beacon-gtk/src/app/library.rs
 crates/beacon-gtk/src/app/lists.rs
@@ -23,6 +24,7 @@ crates/beacon-gtk/src/ui/dialogs/about.rs
 crates/beacon-gtk/src/ui/dialogs/confirm.rs
 crates/beacon-gtk/src/ui/dialogs/export.rs
 crates/beacon-gtk/src/ui/dialogs/import.rs
+crates/beacon-gtk/src/ui/dialogs/data_page.rs
 crates/beacon-gtk/src/ui/dialogs/preferences.rs
 crates/beacon-gtk/src/ui/dialogs/sync_page.rs
 crates/beacon-gtk/src/ui/downloads.rs

@@ -344,6 +344,16 @@ impl Library {
         Ok(shows.len())
     }
 
+    /// Download every show's cover again, as after Clear Cache emptied
+    /// the folder they are kept in.
+    pub async fn recache_covers(&self) -> Result<(), StoreError> {
+        let shows = self.lock().shows()?;
+        for show in shows {
+            self.cache_cover(show.id).await;
+        }
+        Ok(())
+    }
+
     /// Download the show's cover. A missing cover is not an error worth
     /// reporting: the UI shows a placeholder and the next refresh tries again.
     async fn cache_cover(&self, id: ShowId) {

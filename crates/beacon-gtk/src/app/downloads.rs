@@ -184,7 +184,8 @@ impl App {
     /// change shows without waiting a day.
     pub(super) fn open_preferences(&mut self, root: &adw::ApplicationWindow) {
         let sync = self.sync_page();
-        let dialog = preferences::dialog(&self.settings, &sync);
+        let data = self.data_page();
+        let dialog = preferences::dialog(&self.settings, &sync, &data);
         let sender = self.sender.clone();
         dialog.connect_closed(move |_| sender.input(AppMsg::CleanDownloads));
         dialog.present(Some(root));

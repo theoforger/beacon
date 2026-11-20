@@ -4,7 +4,7 @@
 //! setting (`docs/specs/auto-delete.md`; Delete Old Downloads turns the
 //! others on, and while it is off they are unavailable) and the country or
 //! region of Apple's directory that Add searches (`docs/specs/
-//! add-and-itunes.md`); and Sync (`sync_page.rs`).
+//! add-and-itunes.md`); Sync (`sync_page.rs`); and Data (`data_page.rs`).
 
 use adw::prelude::*;
 use beacon_core::services::itunes::{self, STOREFRONTS};
@@ -76,11 +76,16 @@ fn country_row(settings: &gio::Settings) -> adw::ComboRow {
     row
 }
 
+use super::data_page::DataPage;
 use super::sync_page::SyncPage;
 
 /// The dialog, its rows bound to `settings`, with the Sync page after
 /// General.
-pub fn dialog(settings: &gio::Settings, sync: &SyncPage) -> adw::PreferencesDialog {
+pub fn dialog(
+    settings: &gio::Settings,
+    sync: &SyncPage,
+    data: &DataPage,
+) -> adw::PreferencesDialog {
     let enabled = adw::SwitchRow::builder()
         .title(gettext("Delete _Old Downloads"))
         .subtitle(gettext("Queued episodes are never deleted"))
@@ -149,5 +154,6 @@ pub fn dialog(settings: &gio::Settings, sync: &SyncPage) -> adw::PreferencesDial
     let dialog = adw::PreferencesDialog::new();
     dialog.add(&page);
     dialog.add(sync);
+    dialog.add(data);
     dialog
 }

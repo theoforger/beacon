@@ -2,6 +2,7 @@
 
 pub mod about;
 pub mod confirm;
+pub mod data_page;
 pub mod description;
 pub mod export;
 pub mod import;

@@ -7,6 +7,7 @@
 
 mod actions;
 mod controls;
+mod data;
 mod directory;
 pub(crate) mod downloads;
 mod fade;
@@ -24,6 +25,7 @@ pub(crate) use setup::PLAYBACK_KEYS;
 mod sync;
 mod window;
 
+pub use data::relaunch_wanted;
 pub use object::Window;
 use sender::AppSender;
 #[cfg(test)]
@@ -51,6 +53,7 @@ use crate::player::{Player, PlayerEvent};
 use crate::ui::add_page::directory_row::DirectoryItem;
 use crate::ui::content::{Content, ContentInput, ContentOutput};
 use crate::ui::details_pane::{DetailsPane, DetailsPaneInput, DetailsPaneOutput};
+use crate::ui::dialogs::data_page::{DataPage, DataPageOutput, StorageUse};
 use crate::ui::labels;
 use crate::ui::models::EpisodeItem;
 use crate::ui::player_bar::{PlayerBar, PlayerBarInput, PlayerBarOutput};
@@ -86,6 +89,14 @@ pub enum AppMsg {
     CleanDownloads,
     /// Open Preferences.
     Preferences,
+    /// What the Data page of Preferences asks for.
+    Data(DataPageOutput),
+    /// Fetch All Feeds Again, from the Data page.
+    FetchAllAgain,
+    /// Reset Preferences, confirmed.
+    ResetPreferences,
+    /// Erase All Data, confirmed.
+    EraseAll,
     Player(PlayerEvent),
     /// What the player bar asks for.
     Bar(PlayerBarOutput),
@@ -124,6 +135,12 @@ pub enum AppCommand {
     Cleaned(Result<usize, StoreError>),
     /// The episode last played, read back at launch.
     Restore(Option<Box<EpisodeItem>>),
+    /// The space downloads and the cache take, for the Data page.
+    StorageCounted(StorageUse),
+    /// Clear Cache emptied the cache folder, or could not.
+    CacheCleared(std::io::Result<()>),
+    /// Signed out, and the next start asked to erase everything.
+    EraseReady(std::io::Result<()>),
     Sync(Box<sync::SyncCommand>),
     Opml(opml::OpmlCommand),
     /// Apple's directory answered the request with this key.
@@ -209,6 +226,8 @@ pub struct App {
     import: gio::SimpleAction,
     /// Export Subscriptions, available once there is something to export.
     export: gio::SimpleAction,
+    /// The Data page of Preferences, while it is open.
+    data_page: glib::WeakRef<DataPage>,
     /// The search showing: of a section's own list, with the section
     /// (`search`), or of the podcast page, with its show (`show_search`).
     search: Option<(String, Location)>,
@@ -251,6 +270,10 @@ impl App {
             AppMsg::Download(ids) => self.start_downloads(ids),
             AppMsg::CleanDownloads => self.clean_downloads(),
             AppMsg::Preferences => self.open_preferences(root),
+            AppMsg::Data(output) => self.data_output(output),
+            AppMsg::FetchAllAgain => self.fetch_all_again(),
+            AppMsg::ResetPreferences => self.reset_preferences(),
+            AppMsg::EraseAll => self.erase_all(),
             AppMsg::Player(event) => self.player_event(event),
             AppMsg::Bar(output) => self.bar_output(output),
             AppMsg::Media(control) => self.media_control(control, root),
@@ -281,6 +304,9 @@ impl App {
             AppCommand::DownloadsDeleted(result) => self.downloads_deleted(result),
             AppCommand::Downloaded(id, title, result) => self.downloaded(id, &title, result),
             AppCommand::Cleaned(result) => self.cleaned(result),
+            AppCommand::StorageCounted(used) => self.storage_counted(used),
+            AppCommand::CacheCleared(result) => self.cache_cleared(result),
+            AppCommand::EraseReady(result) => self.erase_ready(result),
             AppCommand::Sync(command) => self.sync_command(*command),
             AppCommand::Opml(command) => self.opml_command(command),
             AppCommand::Directory(key, result) => self.directory_answered(key, result),
