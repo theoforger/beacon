@@ -180,7 +180,8 @@ impl Store {
     /// Record the whole library as pending, for the first sync: every show
     /// and every episode with a position or marked played. Changes already
     /// pending stay as they are. A played episode's change dates from when
-    /// it was played; a position has no date, so the server's wins.
+    /// it was played; a position has no date, so the server's wins. A
+    /// length of 0 counts as unknown, as in the triggers.
     pub fn record_library(&self) -> Result<(), StoreError> {
         let tx = self.conn.unchecked_transaction()?;
         tx.execute(
@@ -198,9 +199,9 @@ impl Store {
             "INSERT OR IGNORE INTO sync_episodes
                  (feed_url, guid, episode_url, started, position, total, changed_at, seq)
              SELECT shows.feed_url, e.guid, e.enclosure_url, -1,
-                 CASE WHEN e.played THEN coalesce(e.duration_secs, e.position_secs)
+                 CASE WHEN e.played THEN coalesce(nullif(e.duration_secs, 0), e.position_secs)
                       ELSE e.position_secs END,
-                 coalesce(e.duration_secs, e.position_secs),
+                 coalesce(nullif(e.duration_secs, 0), e.position_secs),
                  CASE WHEN e.played
                       THEN coalesce(CAST(strftime('%s', e.played_at) AS INTEGER), 0)
                       ELSE 0 END,

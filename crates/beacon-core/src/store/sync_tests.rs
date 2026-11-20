@@ -652,3 +652,28 @@ fn a_sync_after_logging_out_changes_nothing() {
     assert!(!store.is_signed_in_as(mark).unwrap());
     assert!(!store.finish_sync(mark, 100, 200, now()).unwrap());
 }
+
+#[test]
+fn a_length_of_zero_counts_as_unknown() {
+    // Recorded as it happens.
+    let mut store = signed_in();
+    let show = add_show(&mut store, FEED, &[episode(Some("g1"), "one", Some(0))]);
+    let id = episode_id(&store, show, "one");
+    store.set_position(id, Duration::from_secs(120)).unwrap();
+    store.set_played(id, true, now()).unwrap();
+    let [play] = plays(&store).try_into().unwrap();
+    assert_eq!((play.position, play.total), (120, 120), "as far as it went");
+
+    // In the first sync's snapshot.
+    let mut store = Store::open_in_memory().unwrap();
+    let show = add_show(&mut store, FEED, &[episode(Some("g1"), "one", Some(0))]);
+    let id = episode_id(&store, show, "one");
+    store.set_position(id, Duration::from_secs(120)).unwrap();
+    store.set_played(id, true, now()).unwrap();
+    store
+        .set_sync_account(&Url::parse("https://cloud.example.com/").unwrap(), "ada")
+        .unwrap();
+    store.record_library().unwrap();
+    let [play] = plays(&store).try_into().unwrap();
+    assert_eq!((play.position, play.total), (120, 120));
+}

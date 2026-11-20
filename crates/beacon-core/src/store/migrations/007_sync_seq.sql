@@ -38,7 +38,8 @@ BEGIN
     VALUES (old.feed_url, 'remove', (SELECT shows FROM sync_seq));
 END;
 
--- As in migration 004, numbered from the counter.
+-- As in migration 004, numbered from the counter. A length of 0 (some
+-- feeds give one) counts as unknown, like none.
 CREATE TRIGGER sync_episode_played AFTER UPDATE OF position_secs, played ON episodes
 WHEN (old.position_secs IS NOT new.position_secs OR old.played IS NOT new.played)
     AND NOT (old.played AND NOT new.played)
@@ -51,19 +52,19 @@ BEGIN
         (feed_url, guid, episode_url, started, position, total, changed_at, seq)
     SELECT shows.feed_url, new.guid, new.enclosure_url, old.position_secs,
         CASE WHEN new.played
-            THEN coalesce(new.duration_secs, max(new.position_secs, old.position_secs))
+            THEN coalesce(nullif(new.duration_secs, 0), max(new.position_secs, old.position_secs))
             ELSE new.position_secs END,
-        coalesce(new.duration_secs, max(new.position_secs, old.position_secs)),
+        coalesce(nullif(new.duration_secs, 0), max(new.position_secs, old.position_secs)),
         CAST(strftime('%s', 'now') AS INTEGER),
         (SELECT episodes FROM sync_seq)
     FROM shows WHERE shows.id = new.show_id
     ON CONFLICT (feed_url, guid) DO UPDATE SET
         episode_url = excluded.episode_url,
         position = CASE WHEN new.played
-            THEN max(excluded.total, CASE WHEN new.duration_secs IS NULL
+            THEN max(excluded.total, CASE WHEN nullif(new.duration_secs, 0) IS NULL
                 THEN sync_episodes.total ELSE 0 END)
             ELSE excluded.position END,
-        total = max(excluded.total, CASE WHEN new.duration_secs IS NULL
+        total = max(excluded.total, CASE WHEN nullif(new.duration_secs, 0) IS NULL
             THEN sync_episodes.total ELSE 0 END),
         changed_at = excluded.changed_at,
         seq = excluded.seq;
