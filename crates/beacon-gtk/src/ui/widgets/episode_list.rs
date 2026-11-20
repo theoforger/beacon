@@ -360,12 +360,14 @@ fn factory(
         }
     });
     // The header is one widget: let it go when its entry scrolls away, so
-    // it is free to be shown again in another row.
+    // it is free to be shown again in another row. An episode's name goes
+    // too: the item may be bound next to a heading, space or the queue.
     factory.connect_unbind(move |_, object| {
-        if let Some(item) = object.downcast_ref::<gtk::ListItem>()
-            && header.is_some()
-            && item.child() == header
-        {
+        let Some(item) = object.downcast_ref::<gtk::ListItem>() else {
+            return;
+        };
+        item.set_property("accessible-label", None::<&str>);
+        if header.is_some() && item.child() == header {
             item.set_child(None::<&gtk::Widget>);
         }
     });

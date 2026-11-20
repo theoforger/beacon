@@ -10,13 +10,14 @@ use chrono::Utc;
 use gtk::prelude::*;
 
 use super::search::{directory_item, wait};
-use super::{count, episode, first, run_until, window};
+use super::{count, episode, first, run_until, setup, window};
 use crate::navigation::Location;
 use crate::ui::add_page::{AddPage, AddPageInput, AddPageOutput};
 use crate::ui::content::{Content, ContentInput};
 use crate::ui::models::{SeasonItems, ShowPageData};
 use crate::ui::show_page::preview_data::PREVIEW_SHOW;
 use crate::ui::show_page::{PageKind, ShowPage, ShowPageInput};
+use crate::ui::widgets::episode_list::{Entry, EpisodeList};
 use crate::ui::widgets::episode_row::EpisodeRow;
 
 /// Words searched, then a feed address pasted over them, then the same
@@ -139,5 +140,56 @@ pub(super) fn a_new_preview_starts_with_its_seasons_open() {
     show("https://example.com/two.xml");
     run_until(|| rows() == 3);
     assert_eq!(rows(), 3, "another show's season starts open");
+    window.destroy();
+}
+
+/// A list item that showed an episode and is then bound to a heading, as
+/// a list recycles its items while it scrolls, no longer carries the
+/// episode's name.
+pub(super) fn recycled_rows_drop_the_episodes_name() {
+    let list = EpisodeList::new(&setup(), "Episodes", None, None);
+    let window = window(list.widget());
+    let grid = first::<gtk::GridView>(list.widget().upcast_ref()).expect("a grid");
+    let factory = grid
+        .factory()
+        .and_downcast::<gtk::SignalListItemFactory>()
+        .expect("a signal factory");
+    let stale: Rc<RefCell<Vec<String>>> = Rc::default();
+    let seen = stale.clone();
+    factory.connect_bind(move |_, object| {
+        let Some(item) = object.downcast_ref::<gtk::ListItem>() else {
+            return;
+        };
+        let label = item.property::<Option<String>>("accessible-label");
+        if !item.child().is_some_and(|c| c.is::<EpisodeRow>())
+            && let Some(label) = label.filter(|l| !l.is_empty())
+        {
+            seen.borrow_mut().push(label);
+        }
+    });
+    // Headings between episodes, so a scrolled-away episode's item comes
+    // back as a heading.
+    let mut entries = Vec::new();
+    for id in 1..=200 {
+        entries.push(Entry::Heading {
+            title: format!("Group {id}"),
+            fold: None,
+            top: 12,
+        });
+        entries.extend(Entry::card(&[episode(id, None)]));
+    }
+    list.set(entries);
+    wait(200);
+    let adjustment = list.widget().vadjustment();
+    for step in 1..=20 {
+        adjustment.set_value(adjustment.upper() * f64::from(step) / 20.0);
+        wait(50);
+    }
+    wait(300);
+    assert!(
+        stale.borrow().is_empty(),
+        "no episode names left: {:?}",
+        stale.borrow().first()
+    );
     window.destroy();
 }
