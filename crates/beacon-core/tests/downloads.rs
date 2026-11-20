@@ -118,23 +118,37 @@ async fn an_episode_downloads_and_is_recorded() {
     assert!(!setup.downloads().join(format!("{}.part", id.0)).exists());
 }
 
+/// What a download of `id` that stopped part way leaves: the first
+/// `have` bytes, and what identified the file it was taken from.
+fn interrupted(setup: &Setup, id: EpisodeId, have: usize, resume: Option<&str>) {
+    std::fs::create_dir_all(setup.downloads()).unwrap();
+    std::fs::write(
+        setup.downloads().join(format!("{}.part", id.0)),
+        &audio()[..have],
+    )
+    .unwrap();
+    if let Some(resume) = resume {
+        std::fs::write(setup.downloads().join(format!("{}.resume", id.0)), resume).unwrap();
+    }
+}
+
+/// The same audio, changed: as when a server puts different ads in.
+fn changed_audio() -> Vec<u8> {
+    (0..1200u32).map(|i| (i * 13 % 251) as u8).collect()
+}
+
 #[tokio::test]
 async fn a_download_that_stopped_part_way_resumes() {
     let server = MockServer::start_async().await;
     let setup = subscribed(&server).await;
     let id = setup.episodes[0];
-    // What an interrupted download left.
-    std::fs::create_dir_all(setup.downloads()).unwrap();
-    std::fs::write(
-        setup.downloads().join(format!("{}.part", id.0)),
-        &audio()[..400],
-    )
-    .unwrap();
+    interrupted(&setup, id, 400, Some("length=1000\nvalidator=\"v1\"\n"));
     let rest = server
         .mock_async(|when, then| {
             when.method(GET)
                 .path("/audio/sh2.mp3")
-                .header("range", "bytes=400-");
+                .header("range", "bytes=400-")
+                .header("if-range", "\"v1\"");
             then.status(206)
                 .header("content-type", "audio/mpeg")
                 .header("content-range", "bytes 400-999/1000")
@@ -145,6 +159,125 @@ async fn a_download_that_stopped_part_way_resumes() {
     let path = setup.library.download(id, &progress).await.unwrap();
     rest.assert_async().await;
     assert_eq!(std::fs::read(path).unwrap(), audio());
+    assert!(!setup.downloads().join(format!("{}.resume", id.0)).exists());
+}
+
+#[tokio::test]
+async fn a_file_that_changed_since_the_part_starts_over() {
+    let server = MockServer::start_async().await;
+    let setup = subscribed(&server).await;
+    let id = setup.episodes[0];
+    interrupted(&setup, id, 400, Some("length=1000\nvalidator=\"v1\"\n"));
+    // A server that sends the rest of a different file regardless.
+    server
+        .mock_async(|when, then| {
+            when.method(GET)
+                .path("/audio/sh2.mp3")
+                .header("range", "bytes=400-");
+            then.status(206)
+                .header("content-range", "bytes 400-1199/1200")
+                .body(&changed_audio()[400..]);
+        })
+        .await;
+    let whole = server
+        .mock_async(|when, then| {
+            when.method(GET)
+                .path("/audio/sh2.mp3")
+                .header_missing("range");
+            then.status(200)
+                .header("content-type", "audio/mpeg")
+                .body(changed_audio());
+        })
+        .await;
+    let path = setup
+        .library
+        .download(id, &Progress::default())
+        .await
+        .unwrap();
+    whole.assert_async().await;
+    assert_eq!(std::fs::read(path).unwrap(), changed_audio());
+}
+
+#[tokio::test]
+async fn a_range_from_elsewhere_starts_over() {
+    let server = MockServer::start_async().await;
+    let setup = subscribed(&server).await;
+    let id = setup.episodes[0];
+    interrupted(&setup, id, 400, Some("length=1000\nvalidator=\"v1\"\n"));
+    server
+        .mock_async(|when, then| {
+            when.method(GET)
+                .path("/audio/sh2.mp3")
+                .header("range", "bytes=400-");
+            then.status(206)
+                .header("content-range", "bytes 0-399/1000")
+                .body(&audio()[..400]);
+        })
+        .await;
+    server
+        .mock_async(|when, then| {
+            when.method(GET)
+                .path("/audio/sh2.mp3")
+                .header_missing("range");
+            then.status(200)
+                .header("content-type", "audio/mpeg")
+                .body(audio());
+        })
+        .await;
+    let path = setup
+        .library
+        .download(id, &Progress::default())
+        .await
+        .unwrap();
+    assert_eq!(std::fs::read(path).unwrap(), audio());
+}
+
+#[tokio::test]
+async fn a_part_with_nothing_to_check_it_against_starts_over() {
+    let server = MockServer::start_async().await;
+    let setup = subscribed(&server).await;
+    let id = setup.episodes[0];
+    interrupted(&setup, id, 400, None);
+    let whole = server
+        .mock_async(|when, then| {
+            when.method(GET)
+                .path("/audio/sh2.mp3")
+                .header_missing("range");
+            then.status(200)
+                .header("content-type", "audio/mpeg")
+                .body(audio());
+        })
+        .await;
+    let path = setup
+        .library
+        .download(id, &Progress::default())
+        .await
+        .unwrap();
+    whole.assert_async().await;
+    assert_eq!(std::fs::read(path).unwrap(), audio());
+}
+
+#[tokio::test]
+async fn a_download_short_of_its_length_is_not_kept_as_whole() {
+    let server = MockServer::start_async().await;
+    let setup = subscribed(&server).await;
+    let id = setup.episodes[0];
+    // Only part of the file, for a request that asked for all of it.
+    server
+        .mock_async(|when, then| {
+            when.method(GET).path("/audio/sh2.mp3");
+            then.status(206)
+                .header("content-type", "audio/mpeg")
+                .header("content-range", "bytes 0-399/1000")
+                .body(&audio()[..400]);
+        })
+        .await;
+    let result = setup.library.download(id, &Progress::default()).await;
+    assert!(matches!(result, Err(DownloadError::Io(_))), "{result:?}");
+    assert!(!setup.downloads().join(format!("{}.mp3", id.0)).exists());
+    setup.library.with_store(|store| {
+        assert!(store.downloaded_episodes().unwrap().is_empty());
+    });
 }
 
 #[tokio::test]
