@@ -4,7 +4,7 @@
 //! GNOME Podcasts' rows (`sync_preferences.ui`). Signed out: the server,
 //! Log In With (Browser or Password), the username and password, and Log
 //! In. Signed in: the account, the Sync switch, Last Synced with Sync Now,
-//! and a destructive Log Out row. The page only shows state; the window does the work.
+//! Sync Everything Again, and a destructive Log Out row. The page only shows state; the window does the work.
 
 use std::cell::Cell;
 
@@ -54,6 +54,8 @@ pub enum SyncPageOutput {
     LogOut,
     SetActive(bool),
     SyncNow,
+    /// Sync Everything Again, which the window confirms.
+    SyncEverything,
 }
 
 const BROWSER: &str = "browser";
@@ -116,6 +118,7 @@ pub struct Widgets {
     active: adw::SwitchRow,
     last_synced: adw::ActionRow,
     sync_now: gtk::Button,
+    sync_everything: adw::ButtonRow,
     log_out: adw::ButtonRow,
 }
 
@@ -204,6 +207,12 @@ impl SyncPage {
         signed_out.add(&log_in);
         signed_out.add(&waiting);
 
+        // Merges both sides again, as the first sync did; it removes
+        // nothing, so not destructive.
+        let sync_everything = adw::ButtonRow::builder()
+            .title(gettext("Sync _Everything Again…"))
+            .use_underline(true)
+            .build();
         // A button row, as Boxed Lists asks for buttons in a list, in
         // destructive colours: it drops the changes not yet synced, and
         // logging in again goes through the server (Buttons: "Destructive
@@ -239,6 +248,7 @@ impl SyncPage {
         signed_in.add(&account);
         signed_in.add(&active);
         signed_in.add(&last_synced);
+        signed_in.add(&sync_everything);
         signed_in.add(&log_out);
 
         self.add(&signed_out);
@@ -260,6 +270,7 @@ impl SyncPage {
             active,
             last_synced,
             sync_now,
+            sync_everything,
             log_out,
         };
         self.connect(&widgets, &output);
@@ -330,6 +341,10 @@ impl SyncPage {
             move |_| output.emit(SyncPageOutput::LogOut)
         });
         w.sync_now.connect_clicked(emit(|| SyncPageOutput::SyncNow));
+        w.sync_everything.connect_activated({
+            let output = output.clone();
+            move |_| output.emit(SyncPageOutput::SyncEverything)
+        });
         let page = self.downgrade();
         let output = output.clone();
         w.active.connect_active_notify(move |row| {
@@ -409,6 +424,7 @@ impl SyncPage {
                 w.last_synced.set_subtitle(&when);
                 w.last_synced.set_sensitive(active);
                 w.sync_now.set_sensitive(active && !syncing);
+                w.sync_everything.set_sensitive(active);
             }
         }
     }

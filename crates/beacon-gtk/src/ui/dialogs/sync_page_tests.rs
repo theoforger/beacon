@@ -92,4 +92,22 @@ pub(crate) fn the_sync_page_shows_each_state() {
         Some(gettext("Syncing…").as_str())
     );
     assert!(!w.sync_now.is_sensitive(), "one sync at a time");
+    // Sync Everything Again stays available while a sync runs, which it
+    // stops and follows; not with Sync off. Not a warning: it removes
+    // nothing.
+    assert!(w.sync_everything.is_sensitive());
+    assert!(!w.sync_everything.has_css_class("destructive-action"));
+    w.sync_everything.emit_by_name::<()>("activated", &[]);
+    assert_eq!(
+        seen.borrow().last().map(String::as_str),
+        Some("SyncEverything")
+    );
+    page.send(SyncPageInput::Show(SyncView::SignedIn {
+        user: "ada".into(),
+        server: "https://cloud.example.com/".into(),
+        active: false,
+        last_synced: None,
+        syncing: false,
+    }));
+    assert!(!w.sync_everything.is_sensitive());
 }

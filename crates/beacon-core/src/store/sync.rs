@@ -161,6 +161,28 @@ impl Store {
         Ok(())
     }
 
+    /// Sync Everything Again: the next sync is a first sync again, which
+    /// sends the whole library and fetches everything the server has.
+    /// The login gets a new number, so a sync still running stops without
+    /// marking itself done. Pending changes stay. No account: no change.
+    pub fn reset_sync(&self) -> Result<(), StoreError> {
+        let tx = self.conn.unchecked_transaction()?;
+        let signed_in: bool =
+            tx.query_row("SELECT EXISTS (SELECT 1 FROM sync_account)", [], |row| {
+                row.get(0)
+            })?;
+        if signed_in {
+            tx.execute("UPDATE sync_seq SET logins = logins + 1", [])?;
+            tx.execute(
+                "UPDATE sync_account SET subscriptions_since = NULL, actions_since = NULL,
+                     login = (SELECT logins FROM sync_seq)",
+                [],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     /// Log Out: the account and every pending change go.
     pub fn remove_sync_account(&self) -> Result<(), StoreError> {
         let tx = self.conn.unchecked_transaction()?;

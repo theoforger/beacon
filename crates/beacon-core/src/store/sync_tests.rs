@@ -679,3 +679,34 @@ fn a_length_of_zero_counts_as_unknown() {
     let [play] = plays(&store).try_into().unwrap();
     assert_eq!((play.position, play.total), (120, 120));
 }
+
+#[test]
+fn syncing_everything_again_makes_the_next_sync_a_first_one() {
+    let store = signed_in();
+    let mark = store.pending_mark().unwrap();
+    store.finish_sync(mark, 100, 200, now()).unwrap();
+    assert!(!store.sync_account().unwrap().unwrap().is_first_sync());
+
+    let running = store.pending_mark().unwrap();
+    store.reset_sync().unwrap();
+    let account = store.sync_account().unwrap().unwrap();
+    assert!(account.is_first_sync());
+    assert_eq!(
+        account.last_synced,
+        Some(now()),
+        "it still says when it last synced"
+    );
+    assert!(
+        !store.is_signed_in_as(running).unwrap(),
+        "a sync running across the reset marks nothing done"
+    );
+    assert!(!store.finish_sync(running, 300, 400, now()).unwrap());
+    assert!(store.sync_account().unwrap().unwrap().is_first_sync());
+}
+
+#[test]
+fn syncing_everything_again_signed_out_changes_nothing() {
+    let store = Store::open_in_memory().unwrap();
+    store.reset_sync().unwrap();
+    assert!(store.sync_account().unwrap().is_none());
+}

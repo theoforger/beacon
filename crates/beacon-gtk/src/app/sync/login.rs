@@ -78,6 +78,7 @@ impl App {
                 }
             }
             SyncPageOutput::SyncNow => self.request_sync(true),
+            SyncPageOutput::SyncEverything => self.confirm_sync_everything(),
         }
     }
 
@@ -231,6 +232,24 @@ impl App {
             move || input.input(AppMsg::Sync(SyncMsg::ConfirmLogOut)),
         );
         // Over Preferences, where Log Out was pressed.
+        let page = self.sync.page.upgrade().filter(|page| page.is_mapped());
+        dialog.present(page.as_ref());
+    }
+
+    /// Sync Everything Again sends the whole library and fetches all the
+    /// server has, as the first sync did; ask first, over Preferences.
+    fn confirm_sync_everything(&self) {
+        let input = self.sender.clone();
+        let dialog = confirm::dialog(
+            &gettext("Sync Everything Again?"),
+            &gettext(
+                "Beacon sends its whole library to the server and fetches everything the \
+                 server has, as the first sync did. Nothing is removed on either side",
+            ),
+            &gettext("_Sync"),
+            adw::ResponseAppearance::Suggested,
+            move || input.input(AppMsg::Sync(SyncMsg::ConfirmSyncEverything)),
+        );
         let page = self.sync.page.upgrade().filter(|page| page.is_mapped());
         dialog.present(page.as_ref());
     }

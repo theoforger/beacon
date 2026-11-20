@@ -52,6 +52,8 @@ pub enum SyncMsg {
     Periodic,
     /// Log Out, confirmed in its dialog.
     ConfirmLogOut,
+    /// Sync Everything Again, confirmed in its dialog.
+    ConfirmSyncEverything,
     /// The browser could not open this login's page.
     LoginPageFailed(Arc<LoginAttempt>),
 }
@@ -83,6 +85,8 @@ pub enum SyncCommand {
     /// Log Out was asked for: whether changes wait to be sent, which it
     /// would drop.
     LogOutAsked(bool),
+    /// Sync Everything Again made the next sync a first one, or could not.
+    SyncReset(Result<(), beacon_core::StoreError>),
     /// The sync on closing ended, or ran out of time.
     Closed,
 }
@@ -252,6 +256,16 @@ impl App {
             SyncMsg::Closing => self.sync_on_close(),
             SyncMsg::Periodic => self.periodic_sync(),
             SyncMsg::ConfirmLogOut => self.log_out(),
+            SyncMsg::ConfirmSyncEverything => {
+                let Some(library) = self.library.clone() else {
+                    return;
+                };
+                self.sender.spawn_blocking(move || {
+                    command(SyncCommand::SyncReset(
+                        library.with_store(|store| store.reset_sync()),
+                    ))
+                });
+            }
             SyncMsg::LoginPageFailed(attempt) => {
                 if self.sync.is_current(&attempt) {
                     self.sync.cancel_login();
@@ -398,6 +412,11 @@ impl App {
                 } else {
                     self.log_out();
                 }
+            }
+            SyncCommand::SyncReset(Ok(())) => self.request_sync(true),
+            SyncCommand::SyncReset(Err(err)) => {
+                tracing::error!("could not reset sync: {err}");
+                self.sync_toast(&errors::store(&err));
             }
             SyncCommand::LoggedOut(result) => {
                 if let Err(err) = result {
