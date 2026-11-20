@@ -235,8 +235,9 @@ impl App {
         dialog.present(page.as_ref());
     }
 
-    /// Log Out: revoke the app password, then forget the account and the
-    /// keyring item even if that fails, as Nextcloud's docs advise.
+    /// Log Out: forget the account first, so a sync still running stops
+    /// and changes nothing more; then revoke the app password and forget
+    /// the keyring item even if that fails, as Nextcloud's docs advise.
     pub(super) fn log_out(&mut self) {
         let backend = self.sync.backend.take();
         self.sync.account = None;
@@ -248,13 +249,13 @@ impl App {
             return;
         };
         self.sender.spawn(async move {
+            let removed = library.with_store(|store| store.remove_sync_account());
             if let Some(backend) = backend
                 && let Err(err) = nextcloud::revoke(&http_client(), backend.credentials()).await
             {
                 tracing::warn!("could not revoke the app password: {err}");
             }
             let forgotten = keyring::forget().await;
-            let removed = library.with_store(|store| store.remove_sync_account());
             command(SyncCommand::LoggedOut(
                 removed.map_err(SyncError::from).and(forgotten),
             ))

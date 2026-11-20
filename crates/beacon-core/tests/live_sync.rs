@@ -24,7 +24,7 @@ use beacon_core::services::covers::CoverCache;
 use beacon_core::services::downloads::Downloader;
 use beacon_core::services::feeds::FeedClient;
 use beacon_core::services::{download_client, http_client, library::Library};
-use beacon_core::store::{PendingMark, Store};
+use beacon_core::store::Store;
 use beacon_core::sync::nextcloud::{self, Credentials, NextcloudBackend};
 use beacon_core::sync::service::SyncService;
 use url::Url;
@@ -66,9 +66,10 @@ fn device(credentials: &Credentials) -> Device {
 impl Device {
     async fn sync(&self) -> beacon_core::sync::service::SyncSummary {
         let summary = self.service.sync(&self.backend).await.unwrap();
-        assert_eq!(
-            self.library.with_store(|s| s.pending_mark().unwrap()),
-            PendingMark::default(),
+        assert!(
+            !self
+                .library
+                .with_store(|s| s.has_pending_changes().unwrap()),
             "nothing left pending"
         );
         summary

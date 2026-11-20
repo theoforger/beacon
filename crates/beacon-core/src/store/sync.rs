@@ -28,6 +28,9 @@ pub struct SyncAccount {
     pub subscriptions_since: Option<i64>,
     pub actions_since: Option<i64>,
     pub last_synced: Option<DateTime<Utc>>,
+    /// Which login this is: each one gets a new number, so a sync from an
+    /// earlier one (Log Out meanwhile) leaves it alone.
+    pub login: i64,
 }
 
 impl SyncAccount {
@@ -38,12 +41,15 @@ impl SyncAccount {
 }
 
 /// How far the pending changes went when a sync started, so it clears only
-/// those it sent. Changes are numbered from a counter that only grows
-/// (migration 007), so a later change is never at or below a mark.
+/// those it sent, and the login it started under, so it changes nothing
+/// once that has logged out. Changes are numbered from a counter that only
+/// grows (migration 007), so a later change is never at or below a mark.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PendingMark {
     shows: i64,
     episodes: i64,
+    /// `None` while signed out.
+    login: Option<i64>,
 }
 
 /// A local episode change waiting to be sent, as a PLAY.
@@ -121,7 +127,8 @@ impl Store {
         Ok(self
             .conn
             .query_row(
-                "SELECT server, user, active, subscriptions_since, actions_since, last_synced_at
+                "SELECT server, user, active, subscriptions_since, actions_since, last_synced_at,
+                     login
                  FROM sync_account",
                 [],
                 |row| {
@@ -132,6 +139,7 @@ impl Store {
                         subscriptions_since: row.get(3)?,
                         actions_since: row.get(4)?,
                         last_synced: row.get(5)?,
+                        login: row.get(6)?,
                     })
                 },
             )
@@ -140,12 +148,14 @@ impl Store {
 
     /// Sign in: the account replaces any other, starts active and has
     /// never synced. Pending changes from before are dropped; the first
-    /// sync sends the whole library.
+    /// sync sends the whole library. Each login gets a new number.
     pub fn set_sync_account(&self, server: &Url, user: &str) -> Result<(), StoreError> {
         let tx = self.conn.unchecked_transaction()?;
         clear_account(&tx)?;
+        tx.execute("UPDATE sync_seq SET logins = logins + 1", [])?;
         tx.execute(
-            "INSERT INTO sync_account (id, server, user) VALUES (1, ?1, ?2)",
+            "INSERT INTO sync_account (id, server, user, login)
+             VALUES (1, ?1, ?2, (SELECT logins FROM sync_seq))",
             params![server, user],
         )?;
         tx.commit()?;
@@ -210,21 +220,36 @@ impl Store {
 
     /// Whether any change waits to be sent: what Log Out would drop.
     pub fn has_pending_changes(&self) -> Result<bool, StoreError> {
-        Ok(self.pending_mark()? != PendingMark::default())
+        let mark = self.pending_mark()?;
+        Ok(mark.shows > 0 || mark.episodes > 0)
     }
 
-    /// How far the pending changes go now.
+    /// How far the pending changes go now, and the login.
     pub fn pending_mark(&self) -> Result<PendingMark, StoreError> {
         Ok(self.conn.query_row(
             "SELECT (SELECT coalesce(max(seq), 0) FROM sync_shows),
-                    (SELECT coalesce(max(seq), 0) FROM sync_episodes)",
+                    (SELECT coalesce(max(seq), 0) FROM sync_episodes),
+                    (SELECT login FROM sync_account)",
             [],
             |row| {
                 Ok(PendingMark {
                     shows: row.get(0)?,
                     episodes: row.get(1)?,
+                    login: row.get(2)?,
                 })
             },
+        )?)
+    }
+
+    /// Whether the login `mark` was taken under is still signed in.
+    pub fn is_signed_in_as(&self, mark: PendingMark) -> Result<bool, StoreError> {
+        let Some(login) = mark.login else {
+            return Ok(false);
+        };
+        Ok(self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM sync_account WHERE login = ?1)",
+            [login],
+            |row| row.get(0),
         )?)
     }
 
@@ -287,15 +312,19 @@ impl Store {
 
     /// A sync went through: clear the changes it sent (those up to `mark`)
     /// and keep the server's timestamps for the next one. Sent actions
-    /// dated after `actions_since` are kept, to know their echo.
+    /// dated after `actions_since` are kept, to know their echo. `false`,
+    /// changing nothing, when `mark`'s login has logged out since.
     pub fn finish_sync(
         &self,
         mark: PendingMark,
         subscriptions_since: i64,
         actions_since: i64,
         now: DateTime<Utc>,
-    ) -> Result<(), StoreError> {
+    ) -> Result<bool, StoreError> {
         let tx = self.conn.unchecked_transaction()?;
+        if !self.is_signed_in_as(mark)? {
+            return Ok(false);
+        }
         tx.execute("DELETE FROM sync_shows WHERE seq <= ?1", [mark.shows])?;
         tx.execute("DELETE FROM sync_episodes WHERE seq <= ?1", [mark.episodes])?;
         // No later fetch hands these out again.
@@ -309,12 +338,20 @@ impl Store {
             params![subscriptions_since, actions_since, now],
         )?;
         tx.commit()?;
-        Ok(())
+        Ok(true)
     }
 
     /// Remember actions the server accepted, so their echo is ignored.
-    pub fn record_sent(&self, actions: &[EpisodeAction]) -> Result<(), StoreError> {
+    /// `false`, keeping nothing, when `mark`'s login has logged out since.
+    pub fn record_sent(
+        &self,
+        mark: PendingMark,
+        actions: &[EpisodeAction],
+    ) -> Result<bool, StoreError> {
         let tx = self.conn.unchecked_transaction()?;
+        if !self.is_signed_in_as(mark)? {
+            return Ok(false);
+        }
         {
             let mut stmt = tx.prepare_cached(
                 "INSERT OR IGNORE INTO sync_sent (podcast, episode, timestamp, position)
@@ -330,7 +367,7 @@ impl Store {
             }
         }
         tx.commit()?;
-        Ok(())
+        Ok(true)
     }
 
     /// Whether `action` is one Beacon pushed.

@@ -15,10 +15,12 @@ use beacon_core::services::covers::CoverCache;
 use beacon_core::services::downloads::Downloader;
 use beacon_core::services::feeds::FeedClient;
 use beacon_core::services::{download_client, http_client, library::Library};
-use beacon_core::store::{PendingMark, Store};
+use beacon_core::store::Store;
 use beacon_core::sync::nextcloud::{self, Credentials, LoginAttempt, NextcloudBackend};
 use beacon_core::sync::service::SyncService;
-use beacon_core::sync::{SubscriptionChanges, SyncBackend};
+use beacon_core::sync::{
+    ActionUpdate, EpisodeAction, SubscriptionChanges, SubscriptionUpdate, SyncBackend,
+};
 use chrono::{DateTime, TimeZone, Utc};
 use httpmock::prelude::*;
 use url::Url;
@@ -92,7 +94,7 @@ fn sign_in(library: &Library, server: &MockServer) {
 }
 
 fn nothing_pending(library: &Library) -> bool {
-    library.with_store(|store| store.pending_mark().unwrap()) == PendingMark::default()
+    !library.with_store(|store| store.has_pending_changes().unwrap())
 }
 
 #[tokio::test]
@@ -619,4 +621,82 @@ async fn the_echo_of_a_pushed_position_changes_nothing() {
         .state
         .position;
     assert_eq!(position, Duration::from_secs(500));
+}
+
+/// A server that logs the library out and in again while it hands out
+/// episode actions, as Log Out and a new login during a sync would.
+struct LogsOutMidSync {
+    library: Arc<Library>,
+    server: Url,
+    pushed: std::sync::atomic::AtomicUsize,
+}
+
+impl SyncBackend for LogsOutMidSync {
+    async fn subscriptions(&self, _: Option<i64>) -> Result<SubscriptionUpdate, SyncError> {
+        Ok(SubscriptionUpdate {
+            changes: SubscriptionChanges::default(),
+            timestamp: 1000,
+        })
+    }
+
+    async fn push_subscriptions(&self, _: &SubscriptionChanges) -> Result<i64, SyncError> {
+        self.pushed
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Ok(1000)
+    }
+
+    async fn episode_actions(&self, _: Option<i64>) -> Result<ActionUpdate, SyncError> {
+        self.library.with_store(|store| {
+            store.remove_sync_account().unwrap();
+            store.set_sync_account(&self.server, "grace").unwrap();
+        });
+        Ok(ActionUpdate {
+            actions: Vec::new(),
+            timestamp: 1000,
+        })
+    }
+
+    async fn push_episode_actions(&self, _: &[EpisodeAction]) -> Result<i64, SyncError> {
+        self.pushed
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Ok(1000)
+    }
+}
+
+#[tokio::test]
+async fn a_sync_stops_when_its_account_logs_out() {
+    let server = MockServer::start_async().await;
+    let feed_mock = server
+        .mock_async(|when, then| {
+            when.method(GET).path("/feed.xml");
+            then.status(200).body(fixture("plain.xml", &server));
+        })
+        .await;
+    let Setup {
+        service, library, ..
+    } = setup();
+    library
+        .subscribe(&Url::parse(&server.url("/feed.xml")).unwrap())
+        .await
+        .unwrap();
+    feed_mock.assert_async().await;
+    sign_in(&library, &server);
+    let backend = LogsOutMidSync {
+        library: library.clone(),
+        server: credentials(&server).server,
+        pushed: Default::default(),
+    };
+
+    assert!(matches!(
+        service.sync(&backend).await,
+        Err(SyncError::NotConfigured)
+    ));
+    assert_eq!(
+        backend.pushed.load(std::sync::atomic::Ordering::Relaxed),
+        0,
+        "nothing pushed to the account that logged out"
+    );
+    let account = library.with_store(|store| store.sync_account().unwrap().unwrap());
+    assert_eq!(account.user, "grace");
+    assert!(account.is_first_sync(), "the new login still merges");
 }

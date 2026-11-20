@@ -47,7 +47,7 @@ Cancel wins over a login that has not started saving: a result that arrives afte
 
 Beacon stores only an app password, never the real one, in the keyring through `oo7` (the Secret portal in the Flatpak). The server and user go in the database.
 
-Log Out sends `DELETE /ocs/v2.php/core/apppassword` and then removes the account and keyring item, even if the request fails, as the Nextcloud docs advise. Log Out also clears the pending changes.
+Log Out removes the account from the library, then sends `DELETE /ocs/v2.php/core/apppassword` and removes the keyring item, even if the request fails, as the Nextcloud docs advise. Log Out also clears the pending changes. Each login has its own number; a sync remembers the one it started under and, once that login is gone (Log Out while it runs, perhaps followed by a new login), stops without changing anything more, so it neither marks the new account as synced nor shows an error.
 
 ## Recording local changes
 

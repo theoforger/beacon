@@ -98,7 +98,7 @@ fn nothing_is_recorded_while_signed_out_or_switched_off() {
     let show = add_show(&mut store, FEED, &[episode(Some("g1"), "one", Some(600))]);
     let id = episode_id(&store, show, "one");
     store.set_position(id, Duration::from_secs(30)).unwrap();
-    assert!(store.pending_mark().unwrap() == PendingMark::default());
+    assert!(!store.has_pending_changes().unwrap());
 
     store
         .set_sync_account(&Url::parse("https://cloud.example.com/").unwrap(), "ada")
@@ -106,7 +106,7 @@ fn nothing_is_recorded_while_signed_out_or_switched_off() {
     store.set_sync_active(false).unwrap();
     store.set_position(id, Duration::from_secs(60)).unwrap();
     store.delete_show(show).unwrap();
-    assert!(store.pending_mark().unwrap() == PendingMark::default());
+    assert!(!store.has_pending_changes().unwrap());
 }
 
 #[test]
@@ -247,7 +247,7 @@ fn changes_written_quietly_are_not_recorded_and_the_guard_lifts() {
     store
         .quietly(|store| store.set_position(id, Duration::from_secs(5)))
         .unwrap();
-    assert_eq!(store.pending_mark().unwrap(), PendingMark::default());
+    assert!(!store.has_pending_changes().unwrap());
 
     // The guard lifts even when the work fails.
     let failed: Result<(), StoreError> = store.quietly(|_| {
@@ -451,7 +451,7 @@ fn logging_out_forgets_the_account_and_the_pending_changes() {
     add_show(&mut store, FEED, &[]);
     store.remove_sync_account().unwrap();
     assert_eq!(store.sync_account().unwrap(), None);
-    assert_eq!(store.pending_mark().unwrap(), PendingMark::default());
+    assert!(!store.has_pending_changes().unwrap());
 }
 
 #[test]
@@ -546,7 +546,7 @@ fn the_change_counter_starts_past_the_changes_already_pending() {
 fn push_all(store: &Store, at: i64) -> Vec<EpisodeAction> {
     let mark = everything(store);
     let sent: Vec<_> = plays(store).iter().map(|p| p.action(at)).collect();
-    store.record_sent(&sent).unwrap();
+    store.record_sent(mark, &sent).unwrap();
     store.finish_sync(mark, at - 1, at - 1, now()).unwrap();
     sent
 }
@@ -605,4 +605,39 @@ fn what_was_sent_is_forgotten_once_a_since_has_passed_it() {
         Applied::Changed(id),
         "the same action again, from another device"
     );
+}
+
+#[test]
+fn a_sync_from_an_earlier_login_leaves_the_next_one_alone() {
+    let mut store = signed_in();
+    let show = add_show(&mut store, FEED, &[episode(Some("g1"), "one", Some(600))]);
+    let id = episode_id(&store, show, "one");
+    store.set_position(id, Duration::from_secs(100)).unwrap();
+    let mark = store.pending_mark().unwrap();
+    let sent: Vec<_> = plays(&store).iter().map(|p| p.action(0)).collect();
+
+    // Log Out and in again, to the same account, while the sync runs.
+    store.remove_sync_account().unwrap();
+    store
+        .set_sync_account(&Url::parse("https://cloud.example.com/").unwrap(), "ada")
+        .unwrap();
+    store.record_library().unwrap();
+    assert!(!store.record_sent(mark, &sent).unwrap(), "not this login's");
+    assert!(!store.finish_sync(mark, 100, 200, now()).unwrap());
+
+    let account = store.sync_account().unwrap().unwrap();
+    assert!(account.is_first_sync(), "the new login still merges");
+    assert_eq!(account.last_synced, None);
+    let [play] = plays(&store).try_into().unwrap();
+    assert_eq!(play.position, 100, "the library is still to be sent");
+    assert_ne!(store.apply_play(&sent[0]).unwrap(), Applied::Echo);
+}
+
+#[test]
+fn a_sync_after_logging_out_changes_nothing() {
+    let store = signed_in();
+    let mark = store.pending_mark().unwrap();
+    store.remove_sync_account().unwrap();
+    assert!(!store.is_signed_in_as(mark).unwrap());
+    assert!(!store.finish_sync(mark, 100, 200, now()).unwrap());
 }

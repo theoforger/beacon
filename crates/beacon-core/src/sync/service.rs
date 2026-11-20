@@ -11,10 +11,10 @@ use std::sync::Arc;
 use url::Url;
 
 use super::{ActionKind, EpisodeAction, SyncBackend};
-use crate::error::{FeedError, LibraryError, SyncError};
+use crate::error::{FeedError, LibraryError, StoreError, SyncError};
 use crate::model::ShowId;
 use crate::services::library::Library;
-use crate::store::Applied;
+use crate::store::{Applied, PendingMark, Store, SyncAccount};
 
 /// Actions sent in one request, so a first sync of a large library does
 /// not make one huge body.
@@ -67,31 +67,75 @@ impl SyncService {
     }
 
     /// Sync with `backend`. Fails with `NotConfigured` while signed out or
-    /// with the Sync switch off.
+    /// with the Sync switch off, and when the account logs out while it
+    /// runs: it then stops, and changes nothing more here.
     pub async fn sync(&self, backend: &impl SyncBackend) -> Result<SyncSummary, SyncError> {
         let _one_at_a_time = self.running.lock().await;
         let library = &self.library;
-        let account = library
-            .with_store(|store| store.sync_account())?
-            .filter(|account| account.active)
+        let (account, mark) = library
+            .with_store(|store| {
+                let Some(account) = store.sync_account()?.filter(|account| account.active) else {
+                    return Ok(None);
+                };
+                if account.is_first_sync() {
+                    store.record_library()?;
+                }
+                Ok::<_, StoreError>(Some((account, store.pending_mark()?)))
+            })?
             .ok_or(SyncError::NotConfigured)?;
-        let first = account.is_first_sync();
-        if first {
-            library.with_store(|store| store.record_library())?;
+        let result = self.sync_as(backend, &account, mark).await;
+        // A request failing once the account is gone (its app password
+        // revoked, say) is no error to show.
+        match result {
+            Err(_) if !library.with_store(|store| store.is_signed_in_as(mark))? => {
+                Err(SyncError::NotConfigured)
+            }
+            result => result,
         }
-        let mark = library.with_store(|store| store.pending_mark())?;
+    }
+
+    /// Run `f` on the store, unless the login `mark` was taken under has
+    /// logged out: then the sync stops with `NotConfigured`.
+    fn signed_in<T>(
+        &self,
+        mark: PendingMark,
+        f: impl FnOnce(&mut Store) -> Result<T, StoreError>,
+    ) -> Result<T, SyncError> {
+        self.library.with_store(|store| {
+            if !store.is_signed_in_as(mark)? {
+                return Err(SyncError::NotConfigured);
+            }
+            Ok(f(store)?)
+        })
+    }
+
+    /// Stop, before a request, once the login `mark` was taken under has
+    /// logged out.
+    fn check_signed_in(&self, mark: PendingMark) -> Result<(), SyncError> {
+        self.signed_in(mark, |_| Ok(()))
+    }
+
+    async fn sync_as(
+        &self,
+        backend: &impl SyncBackend,
+        account: &SyncAccount,
+        mark: PendingMark,
+    ) -> Result<SyncSummary, SyncError> {
+        let library = &self.library;
+        let first = account.is_first_sync();
         let mut summary = SyncSummary::default();
 
         // 1. Subscriptions.
         let since = account.subscriptions_since.filter(|_| !first);
         let subscriptions = backend.subscriptions(since).await?;
         for feed in &subscriptions.changes.add {
+            self.check_signed_in(mark)?;
             self.subscribe(feed, &mut summary).await?;
         }
         // The first sync is a union: nothing local is removed.
         if !first {
             for feed in &subscriptions.changes.remove {
-                self.unsubscribe(feed, &mut summary)?;
+                self.unsubscribe(mark, feed, &mut summary)?;
             }
         }
 
@@ -106,7 +150,7 @@ impl SyncService {
         plays.sort_by_key(|a| a.timestamp);
         let mut unmatched = Vec::new();
         for action in plays {
-            match library.with_store(|store| store.apply_play(action))? {
+            match self.signed_in(mark, |store| store.apply_play(action))? {
                 Applied::Changed(_) => summary.episodes += 1,
                 Applied::Same(_) | Applied::LocalNewer | Applied::Echo => {}
                 Applied::Unmatched(Some(show)) => unmatched.push((show, action)),
@@ -120,22 +164,24 @@ impl SyncService {
         // reaches it. Each action is dated no earlier than the latest time
         // the server has given.
         let mut server_time = update.timestamp;
-        let mut changes = library.with_store(|store| store.pending_subscriptions(mark))?;
+        let mut changes = self.signed_in(mark, |store| store.pending_subscriptions(mark))?;
         let server = &subscriptions.changes;
         changes.add.retain(|feed| !server.add.contains(feed));
         changes.remove.retain(|feed| !server.remove.contains(feed));
         if !changes.is_empty() {
+            self.check_signed_in(mark)?;
             let accepted = backend.push_subscriptions(&changes).await?;
             server_time = server_time.max(accepted);
             summary.sent_subscriptions = changes.add.len() + changes.remove.len();
         }
-        let plays = library.with_store(|store| store.pending_plays(mark))?;
+        let plays = self.signed_in(mark, |store| store.pending_plays(mark))?;
         for chunk in plays.chunks(ACTIONS_PER_REQUEST) {
             let actions: Vec<EpisodeAction> =
                 chunk.iter().map(|play| play.action(server_time)).collect();
+            self.check_signed_in(mark)?;
             let accepted = backend.push_episode_actions(&actions).await?;
             // The next sync fetches them back; their echo changes nothing.
-            library.with_store(|store| store.record_sent(&actions))?;
+            self.signed_in(mark, |store| store.record_sent(mark, &actions))?;
             server_time = server_time.max(accepted);
             summary.sent_actions += actions.len();
         }
@@ -149,7 +195,7 @@ impl SyncService {
             let _ = library.refresh(show).await;
         }
         for (_, action) in unmatched {
-            match library.with_store(|store| store.apply_play(action))? {
+            match self.signed_in(mark, |store| store.apply_play(action))? {
                 Applied::Changed(_) => summary.episodes += 1,
                 Applied::Same(_) | Applied::LocalNewer | Applied::Echo => {}
                 Applied::Unmatched(_) => summary.dropped += 1,
@@ -160,7 +206,7 @@ impl SyncService {
         // the next `since`: a change another device sent in the same second
         // as this fetch is not missed, and one seen twice changes nothing.
         let now = library.now();
-        library.with_store(|store| {
+        let finished = library.with_store(|store| {
             store.finish_sync(
                 mark,
                 subscriptions.timestamp - SINCE_OVERLAP_SECS,
@@ -168,6 +214,9 @@ impl SyncService {
                 now,
             )
         })?;
+        if !finished {
+            return Err(SyncError::NotConfigured);
+        }
         Ok(summary)
     }
 
@@ -196,16 +245,24 @@ impl SyncService {
     }
 
     /// A feed the server removed. A local add still pending wins.
-    fn unsubscribe(&self, feed: &str, summary: &mut SyncSummary) -> Result<(), SyncError> {
-        let library = &self.library;
-        if library.with_store(|store| store.pending_subscription(feed))? == Some(true) {
-            return Ok(());
-        }
+    fn unsubscribe(
+        &self,
+        mark: PendingMark,
+        feed: &str,
+        summary: &mut SyncSummary,
+    ) -> Result<(), SyncError> {
         let Ok(url) = Url::parse(feed) else {
             return Ok(());
         };
-        if let Some(show) = library.with_store(|store| store.show_id_for_feed(&url))? {
-            library.unsubscribe_from_server(show)?;
+        let show = self.signed_in(mark, |store| {
+            if store.pending_subscription(feed)? == Some(true) {
+                return Ok(None);
+            }
+            store.show_id_for_feed(&url)
+        })?;
+        if let Some(show) = show {
+            // Outside the store's lock, which deleting the files takes.
+            self.library.unsubscribe_from_server(show)?;
             summary.unsubscribed += 1;
         }
         Ok(())

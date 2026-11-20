@@ -455,6 +455,7 @@ mod tests {
             subscriptions_since: None,
             actions_since: None,
             last_synced: None,
+            login: 1,
         }
     }
 
