@@ -87,10 +87,12 @@ impl Parts {
         search: true,
         ..Parts::NONE
     };
-    /// New's filters decide what follows an episode started from it.
+    /// New's filters decide what follows an episode started from it, and
+    /// what a search of New finds.
     pub(super) const NEW: Parts = Parts {
         new: true,
         queue: true,
+        search: true,
         ..Parts::NONE
     };
     pub(super) const PAGE: Parts = Parts {
@@ -449,6 +451,15 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn news_filters_reload_its_search() {
+        // New's search results are filtered with New's choices.
+        assert_eq!(
+            (Parts::NEW.new, Parts::NEW.queue, Parts::NEW.search),
+            (true, true, true)
+        );
+    }
 
     #[test]
     fn a_shows_filters_reload_the_queue_when_it_plays_from_that_show() {
