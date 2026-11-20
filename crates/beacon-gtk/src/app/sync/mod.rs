@@ -10,7 +10,6 @@
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
 use adw::prelude::*;
@@ -19,7 +18,7 @@ use beacon_core::services::http_client;
 use beacon_core::services::library::Library;
 use beacon_core::store::SyncAccount;
 use beacon_core::sync::keyring;
-use beacon_core::sync::nextcloud::{BrowserLogin, Credentials, NextcloudBackend};
+use beacon_core::sync::nextcloud::{BrowserLogin, Credentials, LoginAttempt, NextcloudBackend};
 use beacon_core::sync::service::{SyncService, SyncSummary};
 use gtk::glib;
 
@@ -53,6 +52,8 @@ pub enum SyncMsg {
     Periodic,
     /// Log Out, confirmed in its dialog.
     ConfirmLogOut,
+    /// The browser could not open this login's page.
+    LoginPageFailed(Arc<LoginAttempt>),
 }
 
 /// The account read at launch, with its app password or why the keyring
@@ -71,8 +72,13 @@ pub enum SyncCommand {
         account: Option<SyncAccount>,
         manual: bool,
     },
-    BrowserLogin(Result<BrowserLogin, SyncError>),
-    LoggedIn(Result<(SyncAccount, Credentials), SyncError>),
+    /// Each login's results carry its attempt: one from an attempt
+    /// cancelled since is ignored.
+    BrowserLogin(Arc<LoginAttempt>, Result<BrowserLogin, SyncError>),
+    LoggedIn(
+        Arc<LoginAttempt>,
+        Result<(SyncAccount, Credentials), SyncError>,
+    ),
     LoggedOut(Result<(), SyncError>),
     /// Log Out was asked for: whether changes wait to be sent, which it
     /// would drop.
@@ -83,7 +89,7 @@ pub enum SyncCommand {
 
 struct LoggingIn {
     browser: bool,
-    cancel: Arc<AtomicBool>,
+    attempt: Arc<LoginAttempt>,
 }
 
 /// The sync side of the window.
@@ -151,6 +157,26 @@ impl Sync {
                 Some(err)
             }
         }
+    }
+
+    /// Whether `attempt` is the login under way.
+    fn is_current(&self, attempt: &Arc<LoginAttempt>) -> bool {
+        self.logging_in
+            .as_ref()
+            .is_some_and(|login| Arc::ptr_eq(&login.attempt, attempt))
+    }
+
+    /// Cancel the login under way. `false` when it is too late, its
+    /// credentials being kept: it then goes on and finishes.
+    fn cancel_login(&mut self) -> bool {
+        let Some(login) = &self.logging_in else {
+            return true;
+        };
+        if !login.attempt.cancel() {
+            return false;
+        }
+        self.logging_in = None;
+        true
     }
 
     /// Why a signed-in account cannot sync: its password is missing.
@@ -226,6 +252,12 @@ impl App {
             SyncMsg::Closing => self.sync_on_close(),
             SyncMsg::Periodic => self.periodic_sync(),
             SyncMsg::ConfirmLogOut => self.log_out(),
+            SyncMsg::LoginPageFailed(attempt) => {
+                if self.sync.is_current(&attempt) {
+                    self.sync.cancel_login();
+                    self.show_sync();
+                }
+            }
         }
     }
 
@@ -358,8 +390,8 @@ impl App {
                     self.request_sync(manual);
                 }
             }
-            SyncCommand::BrowserLogin(result) => self.browser_login(result),
-            SyncCommand::LoggedIn(result) => self.logged_in(result),
+            SyncCommand::BrowserLogin(attempt, result) => self.browser_login(&attempt, result),
+            SyncCommand::LoggedIn(attempt, result) => self.logged_in(&attempt, result),
             SyncCommand::LogOutAsked(pending) => {
                 if pending {
                     self.confirm_log_out();
@@ -445,6 +477,34 @@ mod tests {
         assert!(sync.apply_loaded(Ok(Some((account(), Ok(None))))).is_none());
         assert!(matches!(sync.view(), SyncView::SignedIn { .. }));
         assert!(matches!(sync.missing_password(), SyncError::Unauthorized));
+    }
+
+    #[test]
+    fn only_the_current_login_attempt_counts() {
+        let mut sync = Sync::default();
+        let first = Arc::new(LoginAttempt::default());
+        sync.logging_in = Some(LoggingIn {
+            browser: true,
+            attempt: first.clone(),
+        });
+        assert!(sync.is_current(&first));
+        assert!(sync.cancel_login(), "cancelled while it waits");
+        assert!(first.is_cancelled());
+        assert!(!sync.is_current(&first));
+
+        // A second login started at once: the first one's result is stale.
+        let second = Arc::new(LoginAttempt::default());
+        sync.logging_in = Some(LoggingIn {
+            browser: false,
+            attempt: second.clone(),
+        });
+        assert!(!sync.is_current(&first));
+        assert!(sync.is_current(&second));
+
+        // Cancel once its credentials are being kept: it goes on.
+        assert!(second.keep());
+        assert!(!sync.cancel_login());
+        assert!(sync.is_current(&second));
     }
 
     #[test]

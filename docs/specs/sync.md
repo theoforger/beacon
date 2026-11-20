@@ -43,6 +43,8 @@ Two ways, chosen with a Browser / Password toggle group, as in GNOME Podcasts:
 1. **Browser (Nextcloud Login Flow v2).** `POST /index.php/login/v2` returns `{"poll": {"token", "endpoint"}, "login"}`. Open `login` in the browser (the OpenURI portal) and poll `endpoint` with the form field `token`. The poll returns 404 until the user approves, then 200 with `{"server", "loginName", "appPassword"}`. The token lasts 20 minutes. Poll every few seconds, and stop on Cancel.
 2. **Password.** `GET /ocs/v2.php/core/getapppassword?format=json` with basic auth and `OCS-APIRequest: true` turns a real password into an app password. A 403 means the password already is an app password, so keep it as it is.
 
+Cancel wins over a login that has not started saving: a result that arrives after Cancel is dropped, and an app password the server made for it is revoked. Once saving has started, Cancel is refused and the login finishes.
+
 Beacon stores only an app password, never the real one, in the keyring through `oo7` (the Secret portal in the Flatpak). The server and user go in the database.
 
 Log Out sends `DELETE /ocs/v2.php/core/apppassword` and then removes the account and keyring item, even if the request fails, as the Nextcloud docs advise. Log Out also clears the pending changes.

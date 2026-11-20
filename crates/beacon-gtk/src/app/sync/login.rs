@@ -5,14 +5,15 @@
 //! goes to the keyring and the account to the library.
 
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 
 use adw::prelude::*;
 use beacon_core::SyncError;
 use beacon_core::services::http_client;
 use beacon_core::store::SyncAccount;
 use beacon_core::sync::keyring;
-use beacon_core::sync::nextcloud::{self, BrowserLogin, Credentials, NextcloudBackend};
+use beacon_core::sync::nextcloud::{
+    self, BrowserLogin, Credentials, LoginAttempt, NextcloudBackend,
+};
 use gettextrs::gettext;
 use gtk::gio;
 use url::Url;
@@ -30,10 +31,10 @@ impl App {
                 let Some(server) = self.parse_server(&server) else {
                     return;
                 };
-                self.start_login(true);
+                let attempt = self.start_login(true);
                 self.sender.spawn(async move {
                     let result = nextcloud::start_browser_login(&http_client(), &server).await;
-                    command(SyncCommand::BrowserLogin(result))
+                    command(SyncCommand::BrowserLogin(attempt, result))
                 });
             }
             SyncPageOutput::LogInWithPassword {
@@ -44,16 +45,22 @@ impl App {
                 let Some(server) = self.parse_server(&server) else {
                     return;
                 };
-                self.start_login(false);
+                let attempt = self.start_login(false);
                 let user = user.trim().to_owned();
-                self.finish_login(async move {
-                    nextcloud::log_in_with_password(&http_client(), &server, &user, &password).await
+                self.finish_login(attempt, async move {
+                    let credentials =
+                        nextcloud::log_in_with_password(&http_client(), &server, &user, &password)
+                            .await?;
+                    // The server made an app password, unless the password
+                    // already was one, which must not be revoked.
+                    let made = credentials.app_password != password;
+                    Ok((credentials, made))
                 });
             }
             SyncPageOutput::CancelLogIn => {
-                if let Some(login) = self.sync.logging_in.take() {
-                    login.cancel.store(true, Ordering::Relaxed);
-                }
+                // Too late once the credentials are being kept: the login
+                // finishes instead.
+                self.sync.cancel_login();
                 self.show_sync();
             }
             SyncPageOutput::LogOut => self.ask_log_out(),
@@ -84,49 +91,64 @@ impl App {
         }
     }
 
-    fn start_login(&mut self, browser: bool) {
+    fn start_login(&mut self, browser: bool) -> Arc<LoginAttempt> {
+        let attempt = Arc::new(LoginAttempt::default());
         self.sync.logging_in = Some(LoggingIn {
             browser,
-            cancel: Arc::default(),
+            attempt: attempt.clone(),
         });
         self.show_sync();
+        attempt
     }
 
     /// Open the login page in the browser (the OpenURI portal), then wait
     /// for the user to approve it there.
-    pub(super) fn browser_login(&mut self, result: Result<BrowserLogin, SyncError>) {
-        let Some(cancel) = self.sync.logging_in.as_ref().map(|l| l.cancel.clone()) else {
+    pub(super) fn browser_login(
+        &mut self,
+        attempt: &Arc<LoginAttempt>,
+        result: Result<BrowserLogin, SyncError>,
+    ) {
+        // Cancelled meanwhile: nothing was approved, so nothing to revoke.
+        if !self.sync.is_current(attempt) {
             return;
-        };
+        }
         let login = match result {
             Ok(login) => login,
             Err(err) => {
-                self.logged_in(Err(err));
+                self.logged_in(attempt, Err(err));
                 return;
             }
         };
         let window = self.window();
         let sender = self.sender.clone();
+        let failed = attempt.clone();
         gtk::UriLauncher::new(login.login.as_str()).launch(
             window.as_ref(),
             gio::Cancellable::NONE,
             move |result| {
                 if let Err(err) = result {
                     tracing::warn!("could not open the login page: {err}");
-                    sender.input(AppMsg::Sync(SyncMsg::Page(SyncPageOutput::CancelLogIn)));
+                    sender.input(AppMsg::Sync(SyncMsg::LoginPageFailed(failed)));
                 }
             },
         );
-        self.finish_login(async move {
-            nextcloud::wait_for_browser_login(&http_client(), &login, POLL_EVERY, &cancel).await
+        let polled = attempt.clone();
+        self.finish_login(attempt.clone(), async move {
+            let credentials =
+                nextcloud::wait_for_browser_login(&http_client(), &login, POLL_EVERY, &polled)
+                    .await?;
+            Ok((credentials, true))
         });
     }
 
-    /// Once `login` has the app password: keep it in the keyring and the
-    /// account in the library.
+    /// Once `login` has the app password (and whether the server made it
+    /// for Beacon): keep it in the keyring and the account in the library,
+    /// unless the attempt was cancelled first; then an app password made
+    /// for it is revoked instead.
     fn finish_login(
         &self,
-        login: impl Future<Output = Result<Credentials, SyncError>> + Send + 'static,
+        attempt: Arc<LoginAttempt>,
+        login: impl Future<Output = Result<(Credentials, bool), SyncError>> + Send + 'static,
     ) {
         let Some(library) = self.library.clone() else {
             return;
@@ -134,7 +156,14 @@ impl App {
         let label = gettext("Beacon Sync Account");
         self.sender.spawn(async move {
             let result = async {
-                let credentials = login.await?;
+                let (credentials, made) = login.await?;
+                if !attempt.keep() {
+                    if made && let Err(err) = nextcloud::revoke(&http_client(), &credentials).await
+                    {
+                        tracing::warn!("could not revoke a cancelled login: {err}");
+                    }
+                    return Err(SyncError::Cancelled);
+                }
                 keyring::save(&credentials, &label).await?;
                 let account = library.with_store(|store| {
                     store.set_sync_account(&credentials.server, &credentials.user)?;
@@ -144,15 +173,21 @@ impl App {
                 Ok((account, credentials))
             }
             .await;
-            command(SyncCommand::LoggedIn(result))
+            command(SyncCommand::LoggedIn(attempt, result))
         });
     }
 
-    pub(super) fn logged_in(&mut self, result: Result<(SyncAccount, Credentials), SyncError>) {
-        // Cancelled meanwhile: forget it.
-        if self.sync.logging_in.take().is_none() {
+    pub(super) fn logged_in(
+        &mut self,
+        attempt: &Arc<LoginAttempt>,
+        result: Result<(SyncAccount, Credentials), SyncError>,
+    ) {
+        // Cancelled meanwhile, so nothing was kept: forget it. A newer
+        // login may be under way.
+        if !self.sync.is_current(attempt) {
             return;
         }
+        self.sync.logging_in = None;
         match result {
             Ok((account, credentials)) => {
                 self.sync_toast(&gettext("Logged in as {user}").replace("{user}", &account.user));

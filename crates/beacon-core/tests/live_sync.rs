@@ -102,7 +102,7 @@ async fn browser_login(
         http,
         &login,
         Duration::from_millis(200),
-        &std::sync::atomic::AtomicBool::new(false),
+        &nextcloud::LoginAttempt::default(),
     )
     .await
     .unwrap()

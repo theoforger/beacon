@@ -7,7 +7,6 @@
 
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use beacon_core::SyncError;
@@ -17,7 +16,7 @@ use beacon_core::services::downloads::Downloader;
 use beacon_core::services::feeds::FeedClient;
 use beacon_core::services::{download_client, http_client, library::Library};
 use beacon_core::store::{PendingMark, Store};
-use beacon_core::sync::nextcloud::{self, Credentials, NextcloudBackend};
+use beacon_core::sync::nextcloud::{self, Credentials, LoginAttempt, NextcloudBackend};
 use beacon_core::sync::service::SyncService;
 use beacon_core::sync::{SubscriptionChanges, SyncBackend};
 use chrono::{DateTime, TimeZone, Utc};
@@ -365,7 +364,7 @@ async fn a_browser_login_returns_the_approved_app_password() {
         &http,
         &login,
         Duration::from_millis(10),
-        &AtomicBool::new(false),
+        &LoginAttempt::default(),
     )
     .await
     .unwrap();

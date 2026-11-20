@@ -4,7 +4,7 @@
 //! Nextcloud: Login Flow v2 through the browser, or a password turned into
 //! an app password. Requests use basic auth with the app password.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::{Duration, Instant};
 
 use reqwest::{Method, RequestBuilder, Response, StatusCode};
@@ -230,19 +230,51 @@ pub async fn start_browser_login(
     })
 }
 
+/// One login, browser or password, from Log In until its credentials are
+/// kept or it is cancelled: whichever comes first wins, so a login
+/// cancelled while the server was approving it is never kept, and one
+/// being kept is not cancelled half-way.
+#[derive(Debug, Default)]
+pub struct LoginAttempt(AtomicU8);
+
+const WAITING: u8 = 0;
+const CANCELLED: u8 = 1;
+const KEPT: u8 = 2;
+
+impl LoginAttempt {
+    /// Cancel: `false` when it is too late, the credentials being kept.
+    pub fn cancel(&self) -> bool {
+        self.0
+            .compare_exchange(WAITING, CANCELLED, Ordering::AcqRel, Ordering::Acquire)
+            .map_or_else(|state| state == CANCELLED, |_| true)
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.0.load(Ordering::Acquire) == CANCELLED
+    }
+
+    /// The credentials arrived: `true` to keep them, `false` when Cancel
+    /// came first, so they should be revoked instead.
+    pub fn keep(&self) -> bool {
+        self.0
+            .compare_exchange(WAITING, KEPT, Ordering::AcqRel, Ordering::Acquire)
+            .map_or_else(|state| state == KEPT, |_| true)
+    }
+}
+
 /// Poll a browser login every `interval` until the user approves it in the
-/// browser, `cancel` is set, or the token expires.
+/// browser, `attempt` is cancelled, or the token expires.
 pub async fn wait_for_browser_login(
     http: &reqwest::Client,
     login: &BrowserLogin,
     interval: Duration,
-    cancel: &AtomicBool,
+    attempt: &LoginAttempt,
 ) -> Result<Credentials, SyncError> {
     let body = url::form_urlencoded::Serializer::new(String::new())
         .append_pair("token", &login.token)
         .finish();
     loop {
-        if cancel.load(Ordering::Relaxed) {
+        if attempt.is_cancelled() {
             return Err(SyncError::Cancelled);
         }
         if Instant::now() > login.expires {
@@ -336,7 +368,6 @@ pub async fn revoke(http: &reqwest::Client, credentials: &Credentials) -> Result
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::AtomicBool;
     use std::time::{Duration, Instant};
 
     use httpmock::prelude::*;
@@ -366,7 +397,7 @@ mod tests {
             &reqwest::Client::new(),
             &expired,
             Duration::from_millis(10),
-            &AtomicBool::new(false),
+            &LoginAttempt::default(),
         )
         .await;
         assert!(matches!(result, Err(SyncError::LoginExpired)));
@@ -394,6 +425,48 @@ mod tests {
         assert!(matches!(result, Err(SyncError::Parse(_))), "{result:?}");
     }
 
+    #[test]
+    fn a_cancelled_login_is_not_kept_and_a_kept_one_cannot_be_cancelled() {
+        let cancelled = LoginAttempt::default();
+        assert!(cancelled.cancel());
+        assert!(cancelled.is_cancelled());
+        assert!(!cancelled.keep(), "its credentials are not kept");
+
+        let kept = LoginAttempt::default();
+        assert!(kept.keep());
+        assert!(!kept.cancel(), "too late: it is being kept");
+        assert!(!kept.is_cancelled());
+    }
+
+    #[tokio::test]
+    async fn an_approval_in_flight_when_cancelled_is_not_kept() {
+        let server = MockServer::start_async().await;
+        server
+            .mock_async(|when, then| {
+                when.method(POST).path("/login/v2/poll");
+                then.status(200)
+                    .delay(Duration::from_millis(200))
+                    .json_body(serde_json::json!({
+                        "server": server.base_url(),
+                        "loginName": "ada",
+                        "appPassword": "secret",
+                    }));
+            })
+            .await;
+        let attempt = LoginAttempt::default();
+        let login = login(&server, Instant::now() + LOGIN_LIFETIME);
+        let http = reqwest::Client::new();
+        let wait = wait_for_browser_login(&http, &login, Duration::from_millis(10), &attempt);
+        let cancel = async {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            attempt.cancel()
+        };
+        let (result, cancelled) = tokio::join!(wait, cancel);
+        assert!(cancelled);
+        assert!(result.is_ok(), "the server approved it meanwhile");
+        assert!(!attempt.keep(), "but Cancel came first");
+    }
+
     #[tokio::test]
     async fn a_browser_login_stops_on_cancel() {
         let server = MockServer::start_async().await;
@@ -401,7 +474,11 @@ mod tests {
             &reqwest::Client::new(),
             &login(&server, Instant::now() + LOGIN_LIFETIME),
             Duration::from_millis(10),
-            &AtomicBool::new(true),
+            &{
+                let attempt = LoginAttempt::default();
+                attempt.cancel();
+                attempt
+            },
         )
         .await;
         assert!(matches!(result, Err(SyncError::Cancelled)));
