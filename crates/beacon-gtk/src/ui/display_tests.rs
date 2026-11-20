@@ -23,6 +23,7 @@ use crate::ui::widgets::episode_row::{EpisodeRow, RowSetup};
 use crate::ui::widgets::play_button;
 
 mod import;
+mod player_bar;
 mod search;
 mod stale;
 
@@ -154,6 +155,7 @@ fn widgets_lay_out_as_designed() {
     clear_sits_where_refresh_does();
     the_player_bar_lists_chapters();
     the_slim_bar_shows_loading();
+    player_bar::a_length_arriving_while_paused_shows();
     the_details_pane_offers_the_row_menus_actions();
     favorite_rows_show_a_star();
     queued_rows_can_be_reordered();

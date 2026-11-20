@@ -324,7 +324,13 @@ impl State {
             }
             PlayerBarInput::Position(position) => set_position(self, widgets, position),
             PlayerBarInput::Duration(duration) if Some(duration) == self.duration => {}
-            PlayerBarInput::Duration(duration) => self.duration = Some(duration),
+            PlayerBarInput::Duration(duration) => {
+                self.duration = Some(duration);
+                // Paused, no position comes to show it: the seek bar's
+                // range, its ticks and fill, and the times follow now.
+                let position = Duration::from_secs_f64(widgets.seek.value());
+                set_position(self, widgets, position);
+            }
             PlayerBarInput::Buffered(share) => {
                 self.buffered = share;
                 fill(self, widgets);
