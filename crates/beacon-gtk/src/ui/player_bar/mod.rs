@@ -412,12 +412,13 @@ fn set_position(bar: &mut State, widgets: &PlayerBarWidgets, position: Duration)
     }
     widgets.seek.set_value(position.as_secs_f64());
     widgets.chapters.mark(position);
-    if !total.is_zero() {
-        widgets
-            .mini
-            .progress
-            .set_fraction((position.as_secs_f64() / total.as_secs_f64()).min(1.0));
-    }
+    // Empty while the length is unknown, not the last episode's.
+    let fraction = if total.is_zero() {
+        0.0
+    } else {
+        (position.as_secs_f64() / total.as_secs_f64()).min(1.0)
+    };
+    widgets.mini.progress.set_fraction(fraction);
     let second = (position.as_secs(), total.as_secs());
     if bar.shown_second.replace(second) == Some(second) {
         return;

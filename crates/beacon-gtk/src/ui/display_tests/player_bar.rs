@@ -47,3 +47,17 @@ pub(super) fn a_length_arriving_while_paused_shows() {
     );
     window.destroy();
 }
+
+/// The slim bar's progress starts empty for each episode, its length
+/// known or not.
+pub(super) fn the_slim_bar_starts_each_episode_empty() {
+    let bar = PlayerBar::default();
+    bar.set_sheet(true);
+    let window = window(bar.widgets().mini());
+    bar.send(card(1, Some(Duration::from_secs(100))));
+    bar.send(PlayerBarInput::Position(Duration::from_secs(50)));
+    assert_eq!(bar.widgets().mini.progress.fraction(), 0.5);
+    bar.send(card(2, None));
+    assert_eq!(bar.widgets().mini.progress.fraction(), 0.0);
+    window.destroy();
+}

@@ -156,6 +156,7 @@ fn widgets_lay_out_as_designed() {
     the_player_bar_lists_chapters();
     the_slim_bar_shows_loading();
     player_bar::a_length_arriving_while_paused_shows();
+    player_bar::the_slim_bar_starts_each_episode_empty();
     the_details_pane_offers_the_row_menus_actions();
     favorite_rows_show_a_star();
     queued_rows_can_be_reordered();
