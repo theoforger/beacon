@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use url::Url;
 
-use super::{ActionKind, EpisodeAction, SyncBackend};
+use super::{ActionKind, EpisodeAction, SyncBackend, normalize_url};
 use crate::error::{FeedError, LibraryError, StoreError, SyncError};
 use crate::model::ShowId;
 use crate::services::library::Library;
@@ -127,7 +127,9 @@ impl SyncService {
 
         // 1. Subscriptions.
         let since = account.subscriptions_since.filter(|_| !first);
-        let subscriptions = backend.subscriptions(since).await?;
+        // Compared with the library's addresses, so written as it writes them.
+        let mut subscriptions = backend.subscriptions(since).await?;
+        subscriptions.changes.normalize();
         for feed in &subscriptions.changes.add {
             self.check_signed_in(mark)?;
             self.subscribe(feed, &mut summary).await?;
@@ -141,7 +143,10 @@ impl SyncService {
 
         // 2. Episode actions, oldest first, so the latest wins.
         let since = account.actions_since.filter(|_| !first);
-        let update = backend.episode_actions(since).await?;
+        let mut update = backend.episode_actions(since).await?;
+        for action in &mut update.actions {
+            action.podcast = normalize_url(&action.podcast);
+        }
         let mut plays: Vec<&EpisodeAction> = update
             .actions
             .iter()

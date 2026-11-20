@@ -379,6 +379,17 @@ fn actions_match_by_guid_then_by_enclosure() {
 }
 
 #[test]
+fn actions_match_addresses_written_another_way() {
+    let mut store = signed_in();
+    let show = add_show(&mut store, FEED, &[episode(None, "one", None)]);
+    let one = episode_id(&store, show, "one");
+    let mut odd = action(None, "one", 10, None);
+    odd.podcast = "HTTPS://Example.com:443/./feed.xml".to_owned();
+    odd.episode = "https://EXAMPLE.COM/one.mp3".to_owned();
+    assert_eq!(store.apply_play(&odd).unwrap(), Applied::Changed(one));
+}
+
+#[test]
 fn the_first_sync_snapshot_holds_every_show_and_every_episode_listened_to() {
     let mut store = Store::open_in_memory().unwrap();
     let show = add_show(

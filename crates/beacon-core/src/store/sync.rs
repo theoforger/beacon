@@ -15,7 +15,7 @@ use url::Url;
 use super::Store;
 use crate::error::StoreError;
 use crate::model::{EpisodeId, ShowId};
-use crate::sync::{ActionKind, EpisodeAction, SubscriptionChanges, finished};
+use crate::sync::{ActionKind, EpisodeAction, SubscriptionChanges, finished, normalize_url};
 
 /// The account Beacon syncs with. Its app password is in the keyring.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -386,7 +386,8 @@ impl Store {
     }
 
     /// The stored episode an action is about: by feed and GUID, then by
-    /// enclosure URL within the feed.
+    /// enclosure URL within the feed. Addresses match however they are
+    /// written; `episode` may also be a GUID, so its own form counts too.
     /// `Err` holds the show when it is known.
     fn match_action(
         &self,
@@ -396,7 +397,7 @@ impl Store {
             .conn
             .query_row(
                 "SELECT id FROM shows WHERE feed_url = ?1",
-                [&action.podcast],
+                [normalize_url(&action.podcast)],
                 |row| row.get(0).map(ShowId),
             )
             .optional()?
@@ -420,9 +421,9 @@ impl Store {
                 .conn
                 .query_row(
                     "SELECT id FROM episodes WHERE show_id = ?1
-                         AND (enclosure_url = ?2 OR guid = ?2)
+                         AND (enclosure_url IN (?2, ?3) OR guid = ?2)
                      ORDER BY id LIMIT 1",
-                    params![show.0, action.episode],
+                    params![show.0, action.episode, normalize_url(&action.episode)],
                     |row| row.get(0).map(EpisodeId),
                 )
                 .optional()?,

@@ -153,3 +153,13 @@ fn server_addresses_get_a_scheme_and_a_trailing_slash() {
         Err(SyncError::InvalidServer)
     ));
 }
+
+#[test]
+fn addresses_are_written_as_the_library_writes_them() {
+    assert_eq!(
+        normalize_url(" HTTPS://Example.COM:443/./a/../feed.xml"),
+        "https://example.com/feed.xml"
+    );
+    assert_eq!(normalize_url("https://example.com"), "https://example.com/");
+    assert_eq!(normalize_url("not a url"), "not a url", "left as it is");
+}

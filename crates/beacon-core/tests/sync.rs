@@ -700,3 +700,79 @@ async fn a_sync_stops_when_its_account_logs_out() {
     assert_eq!(account.user, "grace");
     assert!(account.is_first_sync(), "the new login still merges");
 }
+
+#[tokio::test]
+async fn feeds_the_server_spells_differently_still_match() {
+    let server = MockServer::start_async().await;
+    for path in ["/feed.xml", "/other.xml"] {
+        server
+            .mock_async(|when, then| {
+                when.method(GET).path(path);
+                then.status(200).body(fixture("plain.xml", &server));
+            })
+            .await;
+    }
+    let Setup {
+        service, library, ..
+    } = setup();
+    let feed = Url::parse(&server.url("/feed.xml")).unwrap();
+    let other = Url::parse(&server.url("/other.xml")).unwrap();
+    let show = library.subscribe(&feed).await.unwrap();
+    sign_in(&library, &server);
+    library.with_store(|store| {
+        store
+            .finish_sync(store.pending_mark().unwrap(), 1000, 2000, now())
+            .unwrap();
+    });
+    // Unsubscribed here since the last sync.
+    let gone = library.subscribe(&other).await.unwrap();
+    library.with_store(|store| store.delete_show(gone).unwrap());
+
+    // Another client wrote the same addresses another way.
+    let port = server.address().port();
+    let odd = |path: &str| format!("HTTP://127.0.0.1:{port}/./{path}");
+    let audio = server.url("/audio/sh1.mp3");
+    server
+        .mock_async(|when, then| {
+            when.method(GET).path(format!("{API}/subscriptions"));
+            then.status(200).body(format!(
+                r#"{{"add": ["{}"], "remove": [], "timestamp": 1500}}"#,
+                odd("other.xml")
+            ));
+        })
+        .await;
+    server
+        .mock_async(|when, then| {
+            when.method(GET).path(format!("{API}/episode_action"));
+            then.status(200).body(format!(
+                r#"{{"actions": [
+                    {{"podcast": "{}", "episode": "{audio}", "guid": "small-hours-1",
+                      "action": "PLAY", "timestamp": "2026-11-09T20:00:00",
+                      "started": 0, "position": 600, "total": 2460}}
+                ], "timestamp": 2500}}"#,
+                odd("feed.xml")
+            ));
+        })
+        .await;
+    server
+        .mock_async(|when, then| {
+            when.method(POST).path_includes("/create");
+            then.status(200).body(r#"{"timestamp": 3000}"#);
+        })
+        .await;
+
+    let summary = service.sync(&backend(&server)).await.unwrap();
+
+    assert_eq!((summary.episodes, summary.dropped), (1, 0), "{summary:?}");
+    assert_eq!(summary.subscribed, 0, "the local unsubscribe wins");
+    library.with_store(|store| {
+        assert_eq!(store.show_id_for_feed(&other).unwrap(), None);
+        let episode = store
+            .episodes(show)
+            .unwrap()
+            .into_iter()
+            .find(|e| e.info.guid == "small-hours-1")
+            .unwrap();
+        assert_eq!(episode.state.position, Duration::from_secs(600));
+    });
+}

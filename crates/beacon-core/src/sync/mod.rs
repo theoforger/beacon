@@ -12,6 +12,7 @@ use std::future::Future;
 
 use chrono::{DateTime, NaiveDateTime, Utc};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use url::Url;
 
 use crate::error::SyncError;
 
@@ -29,6 +30,20 @@ impl SubscriptionChanges {
     pub fn is_empty(&self) -> bool {
         self.add.is_empty() && self.remove.is_empty()
     }
+
+    /// Every address as the library writes it (see [`normalize_url`]).
+    pub fn normalize(&mut self) {
+        for feed in self.add.iter_mut().chain(&mut self.remove) {
+            *feed = normalize_url(feed);
+        }
+    }
+}
+
+/// An address as the library stores it, `Url`'s own form, so one another
+/// client wrote another way (an upper-case scheme or host, a default port,
+/// `.` segments) still matches. One that does not parse stays as it is.
+pub fn normalize_url(address: &str) -> String {
+    Url::parse(address.trim()).map_or_else(|_| address.to_owned(), String::from)
 }
 
 /// The server's subscription changes since a time, and its time now.

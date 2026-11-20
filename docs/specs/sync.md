@@ -65,7 +65,7 @@ Changes applied from the server are written with a guard flag set, which the tri
 One at a time. In order:
 
 1. **Subscriptions.** Fetch the changes since the stored subscription timestamp. Subscribe to each add (already subscribed is fine) and remove each remove.
-2. **Episodes.** Fetch the actions since the stored action timestamp and apply each one. Match by feed URL and GUID first, then by enclosure URL.
+2. **Episodes.** Fetch the actions since the stored action timestamp and apply each one. Match by feed URL and GUID first, then by enclosure URL. Addresses from the server are compared in the form the library stores them (as `Url` writes them: lower-case scheme and host, no default port, no `.` segments), since another client may have written the same feed another way; the subscription changes fetched in step 1 are compared the same way.
    - A position later than a pending local change wins, and an earlier one is ignored.
    - A play within 5 seconds of `total` marks the episode played.
    - Played is sticky: a partial play from elsewhere never un-plays an episode. It does move the position, so the episode resumes there if played again.
