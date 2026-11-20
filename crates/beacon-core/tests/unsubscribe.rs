@@ -148,3 +148,44 @@ async fn a_download_that_ends_after_its_show_is_gone_leaves_no_file() {
     );
     assert_eq!(setup.files(), Vec::<PathBuf>::new());
 }
+
+#[tokio::test]
+async fn a_show_unsubscribed_during_a_refresh_is_not_a_failure() {
+    let server = MockServer::start_async().await;
+    let setup = subscribed(&server).await;
+    // The feed answers slowly from now on, so the show goes mid-fetch.
+    let feed = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/plain-updated.xml"),
+    )
+    .unwrap()
+    .replace("{{BASE}}", &server.base_url());
+    server.reset_async().await;
+    server
+        .mock_async(|when, then| {
+            when.method(GET).path("/feed.xml");
+            then.status(200)
+                .delay(Duration::from_millis(300))
+                .body(feed);
+        })
+        .await;
+
+    let (summary, ()) = tokio::join!(setup.library.refresh_all(), async {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        setup.library.unsubscribe(setup.show).unwrap();
+    });
+
+    let summary = summary.unwrap();
+    assert!(summary.failed.is_empty(), "{:?}", summary.failed);
+    assert_eq!(summary.added, 0);
+}
+
+#[tokio::test]
+async fn refreshing_a_show_already_gone_is_not_found() {
+    let server = MockServer::start_async().await;
+    let setup = subscribed(&server).await;
+    setup.library.unsubscribe(setup.show).unwrap();
+    assert!(matches!(
+        setup.library.refresh(setup.show).await,
+        Err(beacon_core::LibraryError::ShowNotFound(_))
+    ));
+}

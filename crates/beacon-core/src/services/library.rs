@@ -192,7 +192,13 @@ impl Library {
         let now = self.clock.now();
         let Some((feed, validators)) = fetched else {
             // The server's copy is the one stored: nothing to read.
-            self.lock().mark_refreshed(id, now)?;
+            {
+                let store = self.lock();
+                if store.show(id)?.is_none() {
+                    return Err(LibraryError::ShowNotFound(id));
+                }
+                store.mark_refreshed(id, now)?;
+            }
             if show.cover_path.is_none() {
                 self.cache_cover(id).await;
             }
@@ -200,6 +206,10 @@ impl Library {
         };
         let stats = {
             let mut store = self.lock();
+            // Unsubscribed while its feed was fetched.
+            if store.show(id)?.is_none() {
+                return Err(LibraryError::ShowNotFound(id));
+            }
             store.update_show(id, &feed.show, now)?;
             let stats = store.sync_episodes(id, &feed.episodes, now)?;
             // Only now that its episodes are stored.
@@ -247,7 +257,8 @@ impl Library {
 
     /// Refresh every show, a few at a time, so a library of many feeds is
     /// not as slow as all of them added up. A feed that fails does not stop
-    /// the others; only a library that cannot be read fails the whole.
+    /// the others; only a library that cannot be read fails the whole. A
+    /// show unsubscribed from meanwhile is left out, not a failure.
     pub async fn refresh_all(&self) -> Result<RefreshSummary, StoreError> {
         let shows = self.lock().shows()?;
         let mut results = futures_util::stream::iter(shows)
@@ -257,6 +268,7 @@ impl Library {
         while let Some((id, result)) = results.next().await {
             match result {
                 Ok(stats) => summary.added += stats.added,
+                Err(LibraryError::ShowNotFound(_)) => {}
                 Err(err) => summary.failed.push((id, err)),
             }
         }
