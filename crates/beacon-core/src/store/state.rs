@@ -112,6 +112,23 @@ impl Store {
         Ok(())
     }
 
+    /// Put `ids` back at the end of the queue, in order (Undo of Clear
+    /// Queue), all at once. Episodes gone since (unsubscribed from) are
+    /// left out; those queued already stay where they are.
+    pub fn requeue(&self, ids: &[EpisodeId]) -> Result<(), StoreError> {
+        let tx = self.conn.unchecked_transaction()?;
+        for id in ids {
+            tx.execute(
+                "INSERT OR IGNORE INTO queue (episode_id, position)
+                 SELECT ?1, (SELECT coalesce(max(position), 0) + 1 FROM queue)
+                 WHERE EXISTS (SELECT 1 FROM episodes WHERE id = ?1)",
+                [id.0],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     /// Move a queued episode to `index` in the queue (Move Up, Move Down,
     /// a drag). Not queued: no change.
     pub fn move_queued(&self, id: EpisodeId, index: usize) -> Result<(), StoreError> {

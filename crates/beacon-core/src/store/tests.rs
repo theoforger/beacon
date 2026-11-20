@@ -232,6 +232,26 @@ fn deleting_a_show_removes_its_episodes() {
 }
 
 #[test]
+fn requeuing_skips_episodes_gone_since_and_keeps_the_order() {
+    let (mut store, show) = store_with_show();
+    store
+        .sync_episodes(
+            show,
+            &[
+                episode("a", "A", 1),
+                episode("b", "B", 2),
+                episode("c", "C", 3),
+            ],
+            now(),
+        )
+        .unwrap();
+    let ids: Vec<EpisodeId> = store.episodes(show).unwrap().iter().map(|e| e.id).collect();
+    let gone = EpisodeId(ids.iter().map(|id| id.0).max().unwrap() + 1);
+    store.requeue(&[ids[2], gone, ids[0], ids[1]]).unwrap();
+    assert_eq!(store.queue().unwrap(), [ids[2], ids[0], ids[1]]);
+}
+
+#[test]
 fn positions_are_saved_and_a_finished_episode_starts_over() {
     let (mut store, show) = store_with_show();
     store

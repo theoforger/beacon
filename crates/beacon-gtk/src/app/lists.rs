@@ -34,9 +34,7 @@ impl App {
 
     /// Undo of Clear Queue: the episodes join the queue again, in order.
     pub(super) fn requeue(&mut self, ids: Vec<EpisodeId>) {
-        self.job(Parts::EPISODE, false, move |store| {
-            ids.iter().try_for_each(|id| store.enqueue(*id))
-        });
+        self.job(Parts::EPISODE, false, move |store| store.requeue(&ids));
     }
 
     /// Ask before deleting downloads: `all` of them (Downloaded's Clear),
