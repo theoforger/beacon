@@ -19,6 +19,7 @@ use crate::ui::show_page::preview_data::PREVIEW_SHOW;
 use crate::ui::show_page::{PageKind, ShowPage, ShowPageInput};
 use crate::ui::widgets::episode_list::{Entry, EpisodeList};
 use crate::ui::widgets::episode_row::EpisodeRow;
+use crate::ui::widgets::queue_card::QueueCard;
 
 /// Words searched, then a feed address pasted over them, then the same
 /// words pasted again: the page searches them again (or shows their
@@ -191,5 +192,28 @@ pub(super) fn recycled_rows_drop_the_episodes_name() {
         "no episode names left: {:?}",
         stale.borrow().first()
     );
+    window.destroy();
+}
+
+/// The queue changing while a row is held is shown once it is let go,
+/// even when it lands back in its own place.
+pub(super) fn a_queue_change_mid_drag_shows_after_the_drop() {
+    let card = QueueCard::new(&setup(), "Next in Queue");
+    let window = window(&card);
+    let ids = |card: &QueueCard| -> Vec<i64> {
+        card.rows()
+            .iter()
+            .filter_map(|r| r.item().map(|i| i.episode.id.0))
+            .collect()
+    };
+    let items = |range: std::ops::RangeInclusive<i64>| -> Vec<_> {
+        range.map(|id| episode(id, None)).collect()
+    };
+    card.set(&items(1..=3));
+    wait(200);
+    card.drag_by(0, 2.0);
+    card.set(&items(1..=4));
+    card.let_go();
+    assert_eq!(ids(&card), [1, 2, 3, 4], "the new episode is in the card");
     window.destroy();
 }

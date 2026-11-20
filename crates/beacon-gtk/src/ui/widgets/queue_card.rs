@@ -43,6 +43,9 @@ mod imp {
         /// Each row's slide under way, if any.
         pub slides: RefCell<Vec<Option<adw::TimedAnimation>>>,
         pub drag: Cell<Option<Drag>>,
+        /// The queue as it was last set while a row was held, shown once
+        /// it is let go.
+        pub held: RefCell<Option<Vec<EpisodeItem>>>,
     }
 
     #[glib::object_subclass]
@@ -173,8 +176,10 @@ impl QueueCard {
             return;
         };
         if imp.drag.get().is_some() {
+            imp.held.replace(Some(items.to_vec()));
             return;
         }
+        imp.held.replace(None);
         let mut old: Vec<EpisodeRow> = imp.rows.take();
         let mut rows = Vec::with_capacity(items.len());
         for item in items {
@@ -488,11 +493,17 @@ impl QueueCard {
         }
         self.slide(drag.target, 0.0);
         self.queue_allocate();
+        let held = imp.held.take();
         if drag.target != drag.index
             && let (Some(setup), Some(item), Some(landed_on)) =
                 (imp.setup.get(), dragged.item(), landed_on)
         {
+            // The queue is reloaded after the move, with any change
+            // made while the row was held.
             (setup.on_action)(&landed_on, RowAction::MoveHere(item.episode.id));
+        } else if let Some(items) = held {
+            // Nothing moved, so nothing reloads: show what came meanwhile.
+            self.set(&items);
         }
     }
 }
