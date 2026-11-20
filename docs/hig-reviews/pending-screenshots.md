@@ -8,6 +8,7 @@ Visual checks that were deferred because their UI change was reviewed without th
 
 | Added | Change (commit or files) | What to check | Skipped views | How to reach the state |
 | --- | --- | --- | --- | --- |
+| 2026-11-19 | `ui/player_bar/`, `app/controls.rs` (bug sweep) | Player bar after an episode ends with nothing after it (sleep timer End of Episode, or the last episode): the bar is empty as at first launch, the narrow layout's slim bar gone and its sheet closed; an episode with no length in its feed, paused at launch, shows its length, remaining time and chapter ticks once buffered; the slim bar's progress starts empty for each new episode | 1440×900 and 360×640, light and dark | Play the last episode of a short fixture feed served with `python3 -m http.server` and let it end; for the length, a fixture item without `itunes:duration`, played, then relaunched |
 | 2026-11-15 | `data/shortcuts-dialog.ui` | Keyboard Shortcuts dialog: the new Playback section (Play or Pause, Back 10 Seconds, Forward 30 Seconds, Next Episode) between General and Selection Mode, each with its keys drawn, nothing truncated | 1440×900 and 360×640, light and dark | `build-aux/headless/shot.sh SIZE SCHEME OUT key:Control_L+question` (or Main Menu → Keyboard Shortcuts) |
 
 ## Manual accessibility checks
