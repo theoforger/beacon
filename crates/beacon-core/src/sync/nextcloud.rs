@@ -263,7 +263,10 @@ impl LoginAttempt {
 }
 
 /// Poll a browser login every `interval` until the user approves it in the
-/// browser, `attempt` is cancelled, or the token expires.
+/// browser, `attempt` is cancelled, or the token expires. It always asks at
+/// least once: the first poll can come after the deadline (under load, or
+/// once a suspended laptop wakes), and an approval made before then still
+/// counts.
 pub async fn wait_for_browser_login(
     http: &reqwest::Client,
     login: &BrowserLogin,
@@ -276,9 +279,6 @@ pub async fn wait_for_browser_login(
     loop {
         if attempt.is_cancelled() {
             return Err(SyncError::Cancelled);
-        }
-        if Instant::now() > login.expires {
-            return Err(SyncError::LoginExpired);
         }
         let response = http
             .post(login.endpoint.clone())
@@ -304,6 +304,9 @@ pub async fn wait_for_browser_login(
             // A dropped connection while the user is in the browser is
             // worth another try, until the token runs out.
             Err(_) => {}
+        }
+        if Instant::now() > login.expires {
+            return Err(SyncError::LoginExpired);
         }
         tokio::time::sleep(interval).await;
     }
@@ -402,6 +405,53 @@ mod tests {
         .await;
         assert!(matches!(result, Err(SyncError::LoginExpired)));
         assert!(poll.calls_async().await >= 1, "it polled until then");
+    }
+
+    /// The first poll comes late: under load, or once a suspended laptop
+    /// wakes. Before then, the deadline has passed without a single poll.
+    #[tokio::test]
+    async fn a_late_first_poll_still_asks_once_before_expiring() {
+        let server = MockServer::start_async().await;
+        let poll = server
+            .mock_async(|when, then| {
+                when.method(POST).path("/login/v2/poll");
+                then.status(404);
+            })
+            .await;
+        let late = login(&server, Instant::now() - Duration::from_millis(1));
+        let result = wait_for_browser_login(
+            &reqwest::Client::new(),
+            &late,
+            Duration::from_millis(10),
+            &LoginAttempt::default(),
+        )
+        .await;
+        assert!(matches!(result, Err(SyncError::LoginExpired)), "{result:?}");
+        assert_eq!(poll.calls_async().await, 1, "it asked once");
+    }
+
+    #[tokio::test]
+    async fn an_approval_made_before_the_deadline_counts_after_it() {
+        let server = MockServer::start_async().await;
+        server
+            .mock_async(|when, then| {
+                when.method(POST).path("/login/v2/poll");
+                then.status(200).json_body(serde_json::json!({
+                    "server": server.base_url(),
+                    "loginName": "ada",
+                    "appPassword": "secret",
+                }));
+            })
+            .await;
+        let late = login(&server, Instant::now() - Duration::from_millis(1));
+        let result = wait_for_browser_login(
+            &reqwest::Client::new(),
+            &late,
+            Duration::from_millis(10),
+            &LoginAttempt::default(),
+        )
+        .await;
+        assert_eq!(result.unwrap().app_password, "secret");
     }
 
     #[tokio::test]
