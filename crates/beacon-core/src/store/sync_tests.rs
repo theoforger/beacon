@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use chrono::{DateTime, TimeZone, Utc};
+use jiff::Timestamp;
 use url::Url;
 
 use super::*;
@@ -14,8 +14,8 @@ use crate::sync::ActionKind;
 
 const FEED: &str = "https://example.com/feed.xml";
 
-fn now() -> DateTime<Utc> {
-    Utc.with_ymd_and_hms(2026, 11, 10, 12, 0, 0).unwrap()
+fn now() -> Timestamp {
+    "2026-11-10T12:00:00Z".parse::<jiff::Timestamp>().unwrap()
 }
 
 fn audio(guid: &str) -> String {
@@ -85,7 +85,7 @@ fn action(guid: Option<&str>, episode: &str, position: u64, total: Option<u64>) 
         episode: audio(episode),
         guid: guid.map(str::to_owned),
         action: ActionKind::Play,
-        timestamp: Utc.with_ymd_and_hms(2000, 1, 1, 0, 0, 0).unwrap(),
+        timestamp: "2000-01-01T00:00:00Z".parse::<jiff::Timestamp>().unwrap(),
         started: None,
         position: Some(position),
         total,
@@ -145,11 +145,11 @@ fn a_position_change_is_one_pending_play_keeping_where_it_started() {
     let sent = play.action(0);
     assert_eq!(sent.guid.as_deref(), Some("g1"));
     assert_eq!(sent.position, Some(120));
-    assert_eq!(sent.timestamp.timestamp(), play.changed_at);
+    assert_eq!(sent.timestamp.as_second(), play.changed_at);
     // Never dated before the server's time of this sync, which other
     // devices may already have as their `since`.
     let later = play.changed_at + 600;
-    assert_eq!(play.action(later).timestamp.timestamp(), later);
+    assert_eq!(play.action(later).timestamp.as_second(), later);
 }
 
 #[test]
@@ -299,7 +299,7 @@ fn a_newer_server_position_wins_and_replaces_the_local_change() {
     );
 
     let mut new = old.clone();
-    new.timestamp = Utc::now() + chrono::Duration::hours(1);
+    new.timestamp = Timestamp::now() + jiff::SignedDuration::from_hours(1);
     assert_eq!(store.apply_play(&new).unwrap(), Applied::Changed(id));
     assert_eq!(
         store.episode(id).unwrap().unwrap().state.position,
@@ -423,7 +423,7 @@ fn the_first_sync_snapshot_holds_every_show_and_every_episode_listened_to() {
         .collect();
     assert_eq!(
         summary,
-        [("g1", 600, now().timestamp()), ("g2", 50, 0)],
+        [("g1", 600, now().as_second()), ("g2", 50, 0)],
         "a played episode dates from when it was played; a position has no date"
     );
 }
@@ -500,7 +500,7 @@ fn a_change_after_the_newest_pending_one_went_mid_sync_is_kept() {
     // The sync applies a newer server play for the newest pending change,
     // which drops it, and then a change is made here.
     let mut newer = action(Some("g2"), "two", 300, Some(600));
-    newer.timestamp = Utc::now() + chrono::Duration::hours(1);
+    newer.timestamp = Timestamp::now() + jiff::SignedDuration::from_hours(1);
     assert_eq!(store.apply_play(&newer).unwrap(), Applied::Changed(two));
     store.set_position(three, Duration::from_secs(20)).unwrap();
     // The same for subscriptions: the newest pending one goes, another
@@ -568,7 +568,9 @@ fn the_echo_of_a_played_mark_does_not_undo_marking_unplayed() {
     let show = add_show(&mut store, FEED, &[episode(Some("g1"), "one", Some(600))]);
     let id = episode_id(&store, show, "one");
     store.set_played(id, true, now()).unwrap();
-    let [sent] = push_all(&store, Utc::now().timestamp()).try_into().unwrap();
+    let [sent] = push_all(&store, Timestamp::now().as_second())
+        .try_into()
+        .unwrap();
     store.set_played(id, false, now()).unwrap();
 
     assert_eq!(store.apply_play(&sent).unwrap(), Applied::Echo);
@@ -582,7 +584,7 @@ fn the_echo_of_a_position_does_not_undo_a_later_one_whatever_the_clocks() {
     let id = episode_id(&store, show, "one");
     store.set_position(id, Duration::from_secs(100)).unwrap();
     // The server's clock is an hour ahead of this one.
-    let ahead = Utc::now().timestamp() + 3600;
+    let ahead = Timestamp::now().as_second() + 3600;
     let [sent] = push_all(&store, ahead).try_into().unwrap();
     store.set_position(id, Duration::from_secs(200)).unwrap();
 
@@ -601,7 +603,7 @@ fn what_was_sent_is_forgotten_once_a_since_has_passed_it() {
     let show = add_show(&mut store, FEED, &[episode(Some("g1"), "one", Some(600))]);
     let id = episode_id(&store, show, "one");
     store.set_position(id, Duration::from_secs(100)).unwrap();
-    let at = Utc::now().timestamp();
+    let at = Timestamp::now().as_second();
     let [sent] = push_all(&store, at).try_into().unwrap();
     // The next sync fetches from before it; the one after, from after.
     store

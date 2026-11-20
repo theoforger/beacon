@@ -155,7 +155,7 @@ async fn two_devices_sync_through_a_real_server() {
     let b_second = find(&second.info.guid).id;
     b.library.with_store(|s| {
         s.set_position(b_second, Duration::from_secs(30)).unwrap();
-        s.finish(b_second, chrono::Utc::now()).unwrap();
+        s.finish(b_second, jiff::Timestamp::now()).unwrap();
     });
     b.sync().await;
     // The server's `since` is in seconds; let the clock move past it.

@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
+use jiff::{Timestamp, fmt::rfc2822};
 
 /// Parse a duration written as `SS`, `MM:SS` or `HH:MM:SS`, each optionally
 /// with `.mmm`. Covers `<itunes:duration>` and Podlove Normal Play Time.
@@ -38,20 +38,18 @@ pub fn parse_npt(value: &str) -> Option<Duration> {
 
 /// Parse a `<pubDate>`. RFC 2822 is the standard, but feeds also get the
 /// weekday wrong or use RFC 3339, so try those too.
-pub fn parse_date(value: &str) -> Option<DateTime<Utc>> {
+pub fn parse_date(value: &str) -> Option<Timestamp> {
     let value = value.trim();
     let without_weekday = value.split_once(',').map_or(value, |(_, rest)| rest.trim());
-    DateTime::parse_from_rfc2822(value)
-        .or_else(|_| DateTime::parse_from_rfc2822(without_weekday))
-        .or_else(|_| DateTime::parse_from_rfc3339(value))
+    rfc2822::parse(value)
+        .or_else(|_| rfc2822::parse(without_weekday))
+        .map(|d| d.timestamp())
+        .or_else(|_| value.parse::<Timestamp>())
         .ok()
-        .map(|d| d.with_timezone(&Utc))
 }
 
 #[cfg(test)]
 mod tests {
-    use chrono::TimeZone;
-
     use super::*;
 
     #[test]
@@ -82,7 +80,7 @@ mod tests {
 
     #[test]
     fn dates() {
-        let expected = Utc.with_ymd_and_hms(2026, 10, 27, 8, 0, 0).unwrap();
+        let expected = "2026-10-27T08:00:00Z".parse::<jiff::Timestamp>().unwrap();
         assert_eq!(parse_date("Tue, 27 Oct 2026 08:00:00 GMT"), Some(expected));
         assert_eq!(
             parse_date("Tue, 27 Oct 2026 09:00:00 +0100"),
@@ -93,6 +91,9 @@ mod tests {
         assert_eq!(parse_date("Mon, 27 Oct 2026 08:00:00 GMT"), Some(expected));
         assert_eq!(parse_date("27 Oct 2026 08:00:00 GMT"), Some(expected));
         assert_eq!(parse_date("2026-10-27T08:00:00Z"), Some(expected));
+        // Zone names from RFC 822, as older feeds write them.
+        assert_eq!(parse_date("Tue, 27 Oct 2026 04:00:00 EDT"), Some(expected));
+        assert_eq!(parse_date("Tue, 27 Oct 2026 08:00:00 UT"), Some(expected));
         assert_eq!(parse_date("yesterday"), None);
     }
 }

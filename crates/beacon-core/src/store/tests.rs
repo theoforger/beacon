@@ -1,20 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use chrono::TimeZone;
+use jiff::Timestamp;
 
 use super::*;
 use crate::model::{EpisodeChange, EpisodeInfo};
 
-fn now() -> DateTime<Utc> {
-    Utc.with_ymd_and_hms(2026, 10, 28, 12, 0, 0).unwrap()
+fn now() -> Timestamp {
+    "2026-10-28T12:00:00Z".parse::<jiff::Timestamp>().unwrap()
 }
 
-fn episode(guid: &str, title: &str, day: u32) -> ParsedEpisode {
+fn episode(guid: &str, title: &str, day: i8) -> ParsedEpisode {
     ParsedEpisode {
         info: EpisodeInfo {
             guid: guid.into(),
             title: title.into(),
-            published: Some(Utc.with_ymd_and_hms(2026, 10, day, 8, 0, 0).unwrap()),
+            published: Some(
+                jiff::civil::date(2026, 10, day)
+                    .at(8, 0, 0, 0)
+                    .to_zoned_datetime(jiff::tz::TimeZone::UTC)
+                    .unwrap()
+                    .timestamp(),
+            ),
             ..Default::default()
         },
         chapters: Vec::new(),

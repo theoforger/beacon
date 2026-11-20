@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use chrono::TimeZone;
+use jiff::Timestamp;
 
 use super::*;
 use crate::model::{ShowId, ShowInfo};
@@ -29,7 +29,7 @@ fn show(id: i64, title: &str, feed: &str, link: Option<&str>) -> Show {
             category: None,
         },
         cover_path: None,
-        subscribed_at: Utc.with_ymd_and_hms(2026, 11, 1, 0, 0, 0).unwrap(),
+        subscribed_at: "2026-11-01T00:00:00Z".parse::<jiff::Timestamp>().unwrap(),
         last_refreshed_at: None,
     }
 }
@@ -257,7 +257,7 @@ fn an_export_is_opml_2_with_a_head_and_rss_outlines() {
         ),
         show(2, "The Long Signal", "https://a.example/long", None),
     ];
-    let now = Utc.with_ymd_and_hms(2026, 11, 12, 9, 30, 0).unwrap();
+    let now = "2026-11-12T09:30:00Z".parse::<jiff::Timestamp>().unwrap();
     let xml = write(&shows, now);
     assert!(xml.starts_with(r#"<?xml version="1.0" encoding="UTF-8"?>"#));
     assert!(xml.contains(r#"<opml version="2.0">"#));
@@ -288,7 +288,7 @@ fn an_export_reads_back_with_nothing_lost() {
         ),
         show(3, "Plain", "http://c.example:8080/feed.xml", None),
     ];
-    let xml = write(&shows, Utc::now());
+    let xml = write(&shows, Timestamp::now());
     let read: Vec<_> = parse(&xml)
         .unwrap()
         .into_iter()
@@ -303,5 +303,5 @@ fn an_export_reads_back_with_nothing_lost() {
 
 #[test]
 fn an_empty_library_exports_a_file_that_reads_back() {
-    assert_eq!(parse(&write(&[], Utc::now())).unwrap(), []);
+    assert_eq!(parse(&write(&[], Timestamp::now())).unwrap(), []);
 }

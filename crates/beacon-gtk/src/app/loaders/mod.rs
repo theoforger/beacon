@@ -9,7 +9,7 @@ use beacon_core::StoreError;
 use beacon_core::browse::{self, RecencyGroup};
 use beacon_core::model::{Episode, EpisodeId, Show, ShowId, ShowPrefs, SortOrder};
 use beacon_core::store::Store;
-use chrono::{DateTime, Duration, Local, Utc};
+use jiff::{SignedDuration, Timestamp, tz::TimeZone};
 
 use crate::ui::models::{EpisodeItem, ShowCard, ShowPageData, arrange};
 
@@ -78,19 +78,24 @@ pub(super) fn show_cards(store: &Store) -> Result<Vec<ShowCard>, StoreError> {
 /// reverses the groups and the episodes in them.
 pub(super) fn new_items(
     store: &Store,
-    now: DateTime<Utc>,
+    now: Timestamp,
     prefs: ShowPrefs,
 ) -> Result<Vec<(RecencyGroup, EpisodeItem)>, StoreError> {
     let context = Context::load(store)?;
-    let today = now.with_timezone(&Local).date_naive();
+    let local = TimeZone::system();
+    let today = now.to_zoned_datetime(local.clone()).date();
     // A day of slack so the oldest local day is complete.
-    let since = now - Duration::days(browse::NEW_VIEW_DAYS + 1);
+    let since = now - SignedDuration::from_hours(24 * (browse::NEW_VIEW_DAYS + 1));
     let mut items: Vec<_> = store
         .recent_episodes(since)?
         .into_iter()
         .filter(|e| prefs.accepts(e))
         .filter_map(|episode| {
-            let published = episode.info.published?.with_timezone(&Local).date_naive();
+            let published = episode
+                .info
+                .published?
+                .to_zoned_datetime(local.clone())
+                .date();
             let group = browse::recency_group(published, today)?;
             Some((group, context.item(episode)))
         })
@@ -173,12 +178,12 @@ pub(super) fn episode_item(
 mod tests {
     use beacon_core::model::{EpisodeFilter, EpisodeInfo, ShowInfo};
     use beacon_core::store::Store;
-    use chrono::TimeZone;
+    use jiff::Timestamp;
     use url::Url;
 
     use super::*;
 
-    fn store_with_recent_episodes(now: DateTime<Utc>) -> Store {
+    fn store_with_recent_episodes(now: Timestamp) -> Store {
         let mut store = Store::open_in_memory().unwrap();
         let url = Url::parse("https://example.com/feed.xml").unwrap();
         let show = store.insert_show(&url, &ShowInfo::default(), now).unwrap();
@@ -188,7 +193,7 @@ mod tests {
                 info: EpisodeInfo {
                     guid: title.into(),
                     title: title.into(),
-                    published: Some(now - Duration::days(days - 1)),
+                    published: Some(now - SignedDuration::from_hours(24 * (days - 1))),
                     ..Default::default()
                 },
                 chapters: Vec::new(),
@@ -207,7 +212,7 @@ mod tests {
 
     #[test]
     fn new_sorts_both_ways_and_filters() {
-        let now = Utc.with_ymd_and_hms(2026, 11, 2, 12, 0, 0).unwrap();
+        let now = "2026-11-02T12:00:00Z".parse::<jiff::Timestamp>().unwrap();
         let store = store_with_recent_episodes(now);
 
         let newest = new_items(&store, now, ShowPrefs::default()).unwrap();

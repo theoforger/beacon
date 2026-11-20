@@ -4,9 +4,9 @@
 
 use std::collections::HashMap;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
-use super::Store;
+use super::{Stamp, Store};
 use crate::error::StoreError;
 use crate::model::{Episode, LibraryCounts, ShowId};
 
@@ -53,8 +53,8 @@ impl Store {
     }
 
     /// Episodes of every show published since `since`, newest first.
-    pub fn recent_episodes(&self, since: DateTime<Utc>) -> Result<Vec<Episode>, StoreError> {
-        self.episodes_where("published_at >= ?1", [since])
+    pub fn recent_episodes(&self, since: Timestamp) -> Result<Vec<Episode>, StoreError> {
+        self.episodes_where("published_at >= ?1", [Stamp(since)])
     }
 
     /// The favourite episodes, newest first.

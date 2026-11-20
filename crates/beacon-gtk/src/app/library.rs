@@ -12,8 +12,8 @@ use beacon_core::browse::RecencyGroup;
 use beacon_core::model::{EpisodeId, LibraryCounts, ShowId, ShowPrefs};
 use beacon_core::queue::Source;
 use beacon_core::store::Store;
-use chrono::{DateTime, Utc};
 use gettextrs::gettext;
+use jiff::Timestamp;
 
 use super::loaders::queue::{self, Lists};
 use super::loaders::{self, search};
@@ -125,7 +125,7 @@ impl Parts {
 /// What a job needs to know about the window, captured when it starts.
 #[derive(Debug, Clone)]
 struct Context {
-    now: DateTime<Utc>,
+    now: Timestamp,
     new_prefs: ShowPrefs,
     page: Option<ShowId>,
     details: Option<EpisodeId>,
@@ -297,7 +297,7 @@ fn section_episodes(
 
 impl App {
     /// The library's time now, when there is a library.
-    pub(super) fn now(&self) -> Option<DateTime<Utc>> {
+    pub(super) fn now(&self) -> Option<Timestamp> {
         self.library.as_ref().map(|library| library.now())
     }
 

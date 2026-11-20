@@ -10,8 +10,8 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use beacon_core::model::{Episode, EpisodeId, EpisodeInfo, EpisodeState, Season, ShowId};
-use chrono::Utc;
 use gtk::{gdk, gio, glib, prelude::*};
+use jiff::Timestamp;
 
 use crate::ui::dialogs::description::text_height;
 use crate::ui::models::{EpisodeItem, SeasonItems, ShowPageData};
@@ -52,7 +52,7 @@ fn partly_played() -> EpisodeItem {
                 position: Duration::from_secs(600),
                 ..Default::default()
             },
-            added_at: Utc::now(),
+            added_at: Timestamp::now(),
         },
         show_title: "A show with a long name".into(),
         cover: None,
@@ -246,7 +246,7 @@ fn seasons_fold_away_their_episodes() {
             feed_url: "https://example.com/feed.xml".parse().expect("a URL"),
             info: Default::default(),
             cover_path: None,
-            subscribed_at: Utc::now(),
+            subscribed_at: Timestamp::now(),
             last_refreshed_at: None,
         },
         prefs: Default::default(),
@@ -740,7 +740,7 @@ fn the_podcast_header_fits_its_description() {
                 feed_url: "https://example.com/feed.xml".parse().expect("a URL"),
                 info,
                 cover_path: None,
-                subscribed_at: Utc::now(),
+                subscribed_at: Timestamp::now(),
                 last_refreshed_at: None,
             },
             prefs: Default::default(),
@@ -1317,7 +1317,7 @@ fn resize_cost() {
                     show_id: ShowId(1),
                     info: parsed.info,
                     state: EpisodeState::default(),
-                    added_at: Utc::now(),
+                    added_at: Timestamp::now(),
                 },
                 show_title: feed.show.title.clone(),
                 cover: None,
@@ -1336,7 +1336,7 @@ fn resize_cost() {
                 feed_url: "https://example.com/feed.xml".parse().expect("a URL"),
                 info: feed.show,
                 cover_path: cover.exists().then_some(cover),
-                subscribed_at: Utc::now(),
+                subscribed_at: Timestamp::now(),
                 last_refreshed_at: None,
             },
             prefs: Default::default(),

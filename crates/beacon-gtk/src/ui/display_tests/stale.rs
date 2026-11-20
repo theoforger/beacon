@@ -6,8 +6,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use beacon_core::model::{Season, Show};
-use chrono::Utc;
 use gtk::prelude::*;
+use jiff::Timestamp;
 
 use super::search::{directory_item, wait};
 use super::{count, episode, first, run_until, setup, window};
@@ -100,7 +100,7 @@ fn preview(feed: &str) -> ShowPageData {
             feed_url: feed.parse().expect("a URL"),
             info: Default::default(),
             cover_path: None,
-            subscribed_at: Utc::now(),
+            subscribed_at: Timestamp::now(),
             last_refreshed_at: None,
         },
         prefs: Default::default(),

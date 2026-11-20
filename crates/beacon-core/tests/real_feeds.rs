@@ -9,7 +9,7 @@ use std::time::Duration;
 use beacon_core::model::ParsedFeed;
 use beacon_core::services::feeds::parse_feed;
 use beacon_core::store::Store;
-use chrono::{TimeZone, Utc};
+use jiff::Timestamp;
 
 fn fixture_path(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -44,11 +44,11 @@ fn hello_from_the_magic_tavern() {
     // `-0000` is RFC 2822's "local time unknown"; read it as UTC.
     assert_eq!(
         episodes[0].published,
-        Some(Utc.with_ymd_and_hms(2026, 10, 26, 4, 0, 0).unwrap())
+        Some("2026-10-26T04:00:00Z".parse::<jiff::Timestamp>().unwrap())
     );
     assert_eq!(
         episodes[3].published,
-        Some(Utc.with_ymd_and_hms(2015, 3, 5, 8, 0, 0).unwrap())
+        Some("2015-03-05T08:00:00Z".parse::<jiff::Timestamp>().unwrap())
     );
     // The seasons are only in the titles, so there are no season tags to group by.
     assert!(
@@ -101,7 +101,7 @@ fn hey_riddle_riddle() {
     assert_eq!(trailer.title, "Trailer");
     assert_eq!(
         trailer.published,
-        Some(Utc.with_ymd_and_hms(2018, 7, 15, 22, 10, 4).unwrap())
+        Some("2018-07-15T22:10:04Z".parse::<jiff::Timestamp>().unwrap())
     );
     assert!(feed.episodes.iter().all(|e| e.info.season.is_none()));
 }
@@ -132,7 +132,7 @@ fn destination_linux() {
     );
     assert_eq!(
         episodes[0].published,
-        Some(Utc.with_ymd_and_hms(2026, 10, 26, 10, 0, 0).unwrap())
+        Some("2026-10-26T10:00:00Z".parse::<jiff::Timestamp>().unwrap())
     );
     // Podcasting 2.0 chapters on recent episodes, none on old ones.
     let with_chapters: Vec<_> = episodes.iter().map(|e| e.chapters_url.is_some()).collect();
@@ -188,7 +188,7 @@ fn the_adventure_zone() {
     // Single-digit day of the month.
     assert_eq!(
         feed.episodes[1].info.published,
-        Some(Utc.with_ymd_and_hms(2026, 10, 1, 11, 0, 0).unwrap())
+        Some("2026-10-01T11:00:00Z".parse::<jiff::Timestamp>().unwrap())
     );
     // Some episodes have no artwork of their own; the UI falls back to the show's.
     assert!(feed.episodes[4].info.image_url.is_none());
@@ -207,7 +207,7 @@ fn real_feeds_store_every_episode_once() {
         let feed = parse_fixture(name);
         let mut store = Store::open_in_memory().unwrap();
         let url = url::Url::parse("https://example.com/feed.xml").unwrap();
-        let now = Utc::now();
+        let now = Timestamp::now();
         let show = store.insert_show(&url, &feed.show, now).unwrap();
         let stats = store.sync_episodes(show, &feed.episodes, now).unwrap();
         assert_eq!(stats.added, feed.episodes.len(), "{name}");

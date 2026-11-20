@@ -7,10 +7,10 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use rusqlite::params;
 
-use super::{DeletedShow, Store};
+use super::{DeletedShow, Stamp, Store};
 use crate::error::StoreError;
 use crate::model::{
     DownloadFilter, EpisodeChange, EpisodeFilter, EpisodeId, ShowId, ShowPrefs, SortOrder,
@@ -24,12 +24,12 @@ impl Store {
         &self,
         id: EpisodeId,
         played: bool,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Result<(), StoreError> {
         if played {
             self.conn.execute(
                 "UPDATE episodes SET played = 1, played_at = ?2 WHERE id = ?1 AND played = 0",
-                params![id.0, now],
+                params![id.0, Stamp(now)],
             )?;
         } else {
             self.conn.execute(
@@ -41,10 +41,10 @@ impl Store {
     }
 
     /// Mark every episode of a show played. Returns how many changed.
-    pub fn mark_all_played(&self, show: ShowId, now: DateTime<Utc>) -> Result<usize, StoreError> {
+    pub fn mark_all_played(&self, show: ShowId, now: Timestamp) -> Result<usize, StoreError> {
         Ok(self.conn.execute(
             "UPDATE episodes SET played = 1, played_at = ?2 WHERE show_id = ?1 AND played = 0",
-            params![show.0, now],
+            params![show.0, Stamp(now)],
         )?)
     }
 
@@ -71,7 +71,7 @@ impl Store {
 
     /// An episode played to its end: played, and back to the start for the
     /// next listen. The queue is left alone; moving on is the player's job.
-    pub fn finish(&self, id: EpisodeId, now: DateTime<Utc>) -> Result<(), StoreError> {
+    pub fn finish(&self, id: EpisodeId, now: Timestamp) -> Result<(), StoreError> {
         self.set_played(id, true, now)?;
         self.set_position(id, Duration::ZERO)
     }
@@ -173,14 +173,14 @@ impl Store {
         &self,
         id: EpisodeId,
         path: Option<&Path>,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Result<(), StoreError> {
         let path = path.map(|p| p.to_string_lossy().into_owned());
         self.conn.execute(
             "UPDATE episodes SET download_path = ?2,
                  downloaded_at = CASE WHEN ?2 IS NULL THEN NULL ELSE ?3 END
              WHERE id = ?1",
-            params![id.0, path, now],
+            params![id.0, path, Stamp(now)],
         )?;
         Ok(())
     }
@@ -197,7 +197,7 @@ impl Store {
         &self,
         ids: &[EpisodeId],
         change: EpisodeChange,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Result<(), StoreError> {
         let tx = self.conn.unchecked_transaction()?;
         for &id in ids {

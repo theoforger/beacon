@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use url::Url;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -33,8 +33,8 @@ pub struct Show {
     pub info: ShowInfo,
     /// Local copy of `info.image_url`, once cached.
     pub cover_path: Option<PathBuf>,
-    pub subscribed_at: DateTime<Utc>,
-    pub last_refreshed_at: Option<DateTime<Utc>>,
+    pub subscribed_at: Timestamp,
+    pub last_refreshed_at: Option<Timestamp>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -66,7 +66,7 @@ pub struct EpisodeInfo {
     pub guid: String,
     pub title: String,
     pub description: Option<String>,
-    pub published: Option<DateTime<Utc>>,
+    pub published: Option<Timestamp>,
     pub duration: Option<Duration>,
     pub enclosure: Option<Enclosure>,
     pub season: Option<Season>,
@@ -83,11 +83,11 @@ pub struct EpisodeState {
     /// episode unplayed does not clear it.
     pub seen: bool,
     pub played: bool,
-    pub played_at: Option<DateTime<Utc>>,
+    pub played_at: Option<Timestamp>,
     pub position: Duration,
     pub favorite: bool,
     pub download_path: Option<PathBuf>,
-    pub downloaded_at: Option<DateTime<Utc>>,
+    pub downloaded_at: Option<Timestamp>,
 }
 
 impl EpisodeState {
@@ -109,7 +109,7 @@ pub struct Episode {
     pub show_id: ShowId,
     pub info: EpisodeInfo,
     pub state: EpisodeState,
-    pub added_at: DateTime<Utc>,
+    pub added_at: Timestamp,
 }
 
 /// A change made to several episodes at once, from selection mode: each

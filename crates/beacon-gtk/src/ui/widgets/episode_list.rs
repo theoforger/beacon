@@ -414,7 +414,6 @@ mod tests {
     use std::cell::Cell;
 
     use beacon_core::model::{Episode, EpisodeInfo, EpisodeState};
-    use chrono::DateTime;
 
     use super::*;
 
@@ -429,7 +428,7 @@ mod tests {
                         played,
                         ..Default::default()
                     },
-                    added_at: DateTime::UNIX_EPOCH,
+                    added_at: jiff::Timestamp::UNIX_EPOCH,
                 },
                 show_title: String::new(),
                 cover: None,

@@ -10,9 +10,9 @@ use std::cell::Cell;
 
 use adw::prelude::*;
 use adw::subclass::prelude::*;
-use chrono::{DateTime, Utc};
 use gettextrs::gettext;
 use gtk::glib;
+use jiff::Timestamp;
 
 use crate::ui::format;
 use crate::ui::messages::Output;
@@ -30,7 +30,7 @@ pub enum SyncView {
         user: String,
         server: String,
         active: bool,
-        last_synced: Option<DateTime<Utc>>,
+        last_synced: Option<Timestamp>,
         syncing: bool,
     },
 }

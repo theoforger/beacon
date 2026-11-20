@@ -51,10 +51,7 @@ fn reads_a_recorded_answer() {
     );
     assert_eq!(show.genre.as_deref(), Some("Leisure"));
     assert_eq!(show.episode_count, Some(715));
-    assert_eq!(
-        show.latest.unwrap().to_rfc3339(),
-        "2026-11-04T09:00:00+00:00"
-    );
+    assert_eq!(show.latest.unwrap().to_string(), "2026-11-04T09:00:00Z");
     assert_eq!(
         show.store_url.as_ref().unwrap().as_str(),
         "https://podcasts.apple.com/us/podcast/hey-riddle-riddle/id1412570127?uo=4"

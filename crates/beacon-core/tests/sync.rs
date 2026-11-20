@@ -21,24 +21,24 @@ use beacon_core::sync::service::SyncService;
 use beacon_core::sync::{
     ActionUpdate, EpisodeAction, SubscriptionChanges, SubscriptionUpdate, SyncBackend,
 };
-use chrono::{DateTime, TimeZone, Utc};
 use httpmock::prelude::*;
+use jiff::Timestamp;
 use url::Url;
 
 const API: &str = "/index.php/apps/gpoddersync";
 /// Basic auth for `ada` with the app password `secret`.
 const AUTH: &str = "Basic YWRhOnNlY3JldA==";
 
-struct FixedClock(DateTime<Utc>);
+struct FixedClock(Timestamp);
 
 impl Clock for FixedClock {
-    fn now(&self) -> DateTime<Utc> {
+    fn now(&self) -> Timestamp {
         self.0
     }
 }
 
-fn now() -> DateTime<Utc> {
-    Utc.with_ymd_and_hms(2026, 11, 10, 12, 0, 0).unwrap()
+fn now() -> Timestamp {
+    "2026-11-10T12:00:00Z".parse::<jiff::Timestamp>().unwrap()
 }
 
 fn fixture(name: &str, server: &MockServer) -> String {
@@ -454,10 +454,10 @@ async fn log_out_revokes_the_app_password() {
 
 /// The server's time, `secs` from now, as an action's date.
 fn server_time(secs: i64) -> (i64, String) {
-    let time = Utc::now() + chrono::Duration::seconds(secs);
+    let time = Timestamp::now() + jiff::SignedDuration::from_secs(secs);
     (
-        time.timestamp(),
-        time.format("%Y-%m-%dT%H:%M:%S").to_string(),
+        time.as_second(),
+        time.strftime("%Y-%m-%dT%H:%M:%S").to_string(),
     )
 }
 

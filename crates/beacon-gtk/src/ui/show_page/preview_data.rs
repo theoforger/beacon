@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use beacon_core::model::{Episode, EpisodeId, EpisodeState, Show, ShowId, ShowInfo, ShowPrefs};
 use beacon_core::services::library::FeedPreview;
-use chrono::Utc;
+use jiff::Timestamp;
 use url::Url;
 
 use crate::ui::add_page::directory_row::DirectoryItem;
@@ -40,7 +40,7 @@ pub fn directory_page(item: &DirectoryItem) -> ShowPageData {
 /// The same from its fetched feed: its own cover and text, and every
 /// episode, newest first, in seasons when it has them.
 pub fn preview_page(preview: &FeedPreview) -> ShowPageData {
-    let now = Utc::now();
+    let now = Timestamp::now();
     let episodes = preview
         .feed
         .episodes
@@ -87,7 +87,7 @@ fn preview_show(
             feed_url,
             info,
             cover_path: cover,
-            subscribed_at: Utc::now(),
+            subscribed_at: Timestamp::now(),
             last_refreshed_at: None,
         },
         prefs,

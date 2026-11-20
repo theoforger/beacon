@@ -6,7 +6,7 @@
 
 use std::cmp::Ordering;
 
-use chrono::{Datelike, NaiveDate, Weekday};
+use jiff::civil::{Date, Weekday};
 
 use crate::model::{Episode, Season, SortOrder};
 
@@ -30,7 +30,7 @@ pub struct WeekdayKey {
     pub weekday: WeekdayName,
 }
 
-/// `chrono::Weekday` without its ordering quirks.
+/// `jiff::civil::Weekday`, ordered as the groups are.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum WeekdayName {
     Monday,
@@ -45,13 +45,13 @@ pub enum WeekdayName {
 impl From<Weekday> for WeekdayName {
     fn from(day: Weekday) -> Self {
         match day {
-            Weekday::Mon => WeekdayName::Monday,
-            Weekday::Tue => WeekdayName::Tuesday,
-            Weekday::Wed => WeekdayName::Wednesday,
-            Weekday::Thu => WeekdayName::Thursday,
-            Weekday::Fri => WeekdayName::Friday,
-            Weekday::Sat => WeekdayName::Saturday,
-            Weekday::Sun => WeekdayName::Sunday,
+            Weekday::Monday => WeekdayName::Monday,
+            Weekday::Tuesday => WeekdayName::Tuesday,
+            Weekday::Wednesday => WeekdayName::Wednesday,
+            Weekday::Thursday => WeekdayName::Thursday,
+            Weekday::Friday => WeekdayName::Friday,
+            Weekday::Saturday => WeekdayName::Saturday,
+            Weekday::Sunday => WeekdayName::Sunday,
         }
     }
 }
@@ -62,8 +62,8 @@ pub const NEW_VIEW_DAYS: i64 = 30;
 /// Which New group an episode published on `published` (a local date)
 /// belongs to, seen from `today`. `None` if it is older than the New view
 /// reaches. Dates in the future count as today.
-pub fn recency_group(published: NaiveDate, today: NaiveDate) -> Option<RecencyGroup> {
-    let days_ago = (today - published).num_days().max(0);
+pub fn recency_group(published: Date, today: Date) -> Option<RecencyGroup> {
+    let days_ago = (today.duration_since(published).as_hours() / 24).max(0);
     Some(match days_ago {
         0 => RecencyGroup::Today,
         1 => RecencyGroup::Yesterday,
@@ -152,27 +152,33 @@ pub fn group_by_season(mut episodes: Vec<Episode>, order: SortOrder) -> Option<V
 
 #[cfg(test)]
 mod tests {
-    use chrono::{TimeZone, Utc};
+    use jiff::Timestamp;
 
     use super::*;
     use crate::model::{EpisodeId, EpisodeInfo, EpisodeState, ShowId};
 
-    fn date(y: i32, m: u32, d: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(y, m, d).unwrap()
+    fn date(y: i16, m: i8, d: i8) -> Date {
+        jiff::civil::date(y, m, d)
     }
 
-    fn episode(id: i64, day: Option<u32>, season: Option<u32>) -> Episode {
+    fn episode(id: i64, day: Option<i8>, season: Option<u32>) -> Episode {
         Episode {
             id: EpisodeId(id),
             show_id: ShowId(1),
             info: EpisodeInfo {
                 guid: id.to_string(),
-                published: day.map(|d| Utc.with_ymd_and_hms(2026, 10, d, 8, 0, 0).unwrap()),
+                published: day.map(|d| {
+                    jiff::civil::date(2026, 10, d)
+                        .at(8, 0, 0, 0)
+                        .to_zoned_datetime(jiff::tz::TimeZone::UTC)
+                        .unwrap()
+                        .timestamp()
+                }),
                 season: season.map(|number| Season { number, name: None }),
                 ..Default::default()
             },
             state: EpisodeState::default(),
-            added_at: Utc::now(),
+            added_at: Timestamp::now(),
         }
     }
 

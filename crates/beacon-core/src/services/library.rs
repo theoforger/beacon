@@ -103,7 +103,7 @@ impl Library {
         ))
     }
 
-    pub fn now(&self) -> chrono::DateTime<chrono::Utc> {
+    pub fn now(&self) -> jiff::Timestamp {
         self.clock.now()
     }
 

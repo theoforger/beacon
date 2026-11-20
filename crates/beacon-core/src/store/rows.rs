@@ -5,12 +5,47 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+use jiff::Timestamp;
 use rusqlite::Row;
+use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
 use url::Url;
 
 use crate::model::{
     Enclosure, Episode, EpisodeId, EpisodeInfo, EpisodeState, Season, Show, ShowId, ShowInfo,
 };
+
+/// A time as the library keeps it: UTC text of a fixed width, so that
+/// SQLite orders and compares it as text in time order.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Stamp(pub Timestamp);
+
+impl ToSql for Stamp {
+    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
+        Ok(ToSqlOutput::from(
+            self.0.strftime("%Y-%m-%dT%H:%M:%S%.9fZ").to_string(),
+        ))
+    }
+}
+
+impl FromSql for Stamp {
+    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
+        value
+            .as_str()?
+            .parse::<Timestamp>()
+            .map(Stamp)
+            .map_err(FromSqlError::other)
+    }
+}
+
+/// The time in column `index`.
+pub(super) fn time(row: &Row<'_>, index: usize) -> rusqlite::Result<Timestamp> {
+    Ok(row.get::<_, Stamp>(index)?.0)
+}
+
+/// The time in column `index`, if any.
+pub(super) fn maybe_time(row: &Row<'_>, index: usize) -> rusqlite::Result<Option<Timestamp>> {
+    Ok(row.get::<_, Option<Stamp>>(index)?.map(|stamp| stamp.0))
+}
 
 pub(super) const SHOW_COLUMNS: &str =
     "SELECT id, feed_url, title, author, description, link, image_url,
@@ -29,8 +64,8 @@ pub(super) fn show_from_row(row: &Row) -> rusqlite::Result<Show> {
             category: row.get(7)?,
         },
         cover_path: row.get::<_, Option<String>>(8)?.map(PathBuf::from),
-        subscribed_at: row.get(9)?,
-        last_refreshed_at: row.get(10)?,
+        subscribed_at: time(row, 9)?,
+        last_refreshed_at: maybe_time(row, 10)?,
     })
 }
 
@@ -41,7 +76,7 @@ pub(super) fn episode_params(first: i64, info: &EpisodeInfo) -> Vec<Box<dyn rusq
         Box::new(first),
         Box::new(info.title.clone()),
         Box::new(info.description.clone()),
-        Box::new(info.published),
+        Box::new(info.published.map(Stamp)),
         Box::new(info.duration.map(|d| d.as_secs() as i64)),
         Box::new(enclosure.map(|e| e.url.clone())),
         Box::new(enclosure.and_then(|e| e.mime_type.clone())),
@@ -70,7 +105,7 @@ pub(super) fn episode_from_row(row: &Row) -> rusqlite::Result<Episode> {
             guid: row.get(2)?,
             title: row.get(3)?,
             description: row.get(4)?,
-            published: row.get(5)?,
+            published: maybe_time(row, 5)?,
             // A length of 0 means the feed did not know it (as kept before
             // feeds' zero lengths were read as unknown).
             duration: row
@@ -99,12 +134,54 @@ pub(super) fn episode_from_row(row: &Row) -> rusqlite::Result<Episode> {
         state: EpisodeState {
             seen: row.get(15)?,
             played: row.get(16)?,
-            played_at: row.get(17)?,
+            played_at: maybe_time(row, 17)?,
             position: Duration::from_secs(row.get::<_, i64>(18)? as u64),
             favorite: row.get(19)?,
             download_path: row.get::<_, Option<String>>(20)?.map(PathBuf::from),
-            downloaded_at: row.get(21)?,
+            downloaded_at: maybe_time(row, 21)?,
         },
-        added_at: row.get(22)?,
+        added_at: time(row, 22)?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use rusqlite::Connection;
+
+    use super::*;
+
+    fn stored(conn: &Connection, time: Timestamp) -> String {
+        conn.query_row("SELECT ?1", [Stamp(time)], |row| row.get(0))
+            .unwrap()
+    }
+
+    #[test]
+    fn a_time_comes_back_as_it_went_in() {
+        let conn = Connection::open_in_memory().unwrap();
+        let time: Timestamp = "2026-11-20T08:00:00.123456789Z".parse().unwrap();
+        let back = conn
+            .query_row("SELECT ?1", [Stamp(time)], |row| super::time(row, 0))
+            .unwrap();
+        assert_eq!(back, time);
+    }
+
+    #[test]
+    fn stored_times_sort_as_text_in_time_order() {
+        let conn = Connection::open_in_memory().unwrap();
+        let whole: Timestamp = "2026-11-20T08:00:00Z".parse().unwrap();
+        let later: Timestamp = "2026-11-20T08:00:00.5Z".parse().unwrap();
+        assert_eq!(stored(&conn, whole), "2026-11-20T08:00:00.000000000Z");
+        assert!(stored(&conn, whole) < stored(&conn, later));
+    }
+
+    #[test]
+    fn times_kept_by_earlier_versions_still_read() {
+        let conn = Connection::open_in_memory().unwrap();
+        let read = |text: &str| {
+            conn.query_row("SELECT ?1", [text], |row| super::time(row, 0))
+                .unwrap()
+        };
+        let expected: Timestamp = "2026-11-20T08:00:00.25Z".parse().unwrap();
+        assert_eq!(read("2026-11-20 08:00:00.250+00:00"), expected);
+    }
 }

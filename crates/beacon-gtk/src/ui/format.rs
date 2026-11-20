@@ -6,9 +6,9 @@ use std::time::Duration;
 
 use beacon_core::browse::{RecencyGroup, WeekdayName};
 use beacon_core::model::{Episode, EpisodeInfo, Season};
-use chrono::{DateTime, Datelike, Local, Utc};
 use gettextrs::{gettext, ngettext};
 use gtk::glib;
+use jiff::Timestamp;
 
 /// "S3 E2 • Oct 27 • 52 min", leaving out what is unknown. Without the
 /// show's name, which a row's cover shows where it matters.
@@ -119,9 +119,11 @@ fn number(n: f32) -> String {
 }
 
 /// "Oct 27", or "Oct 27, 2025" outside the current year.
-pub fn date(published: DateTime<Utc>) -> String {
-    let local = published.with_timezone(&Local);
-    let this_year = local.year() == Local::now().year();
+pub fn date(published: Timestamp) -> String {
+    let Ok(local) = glib::DateTime::from_unix_local(published.as_second()) else {
+        return String::new();
+    };
+    let this_year = glib::DateTime::now_local().is_ok_and(|now| now.year() == local.year());
     let format = if this_year {
         // Translators: a date in the current year, in GLib's strftime
         // format, as in "Oct 27". Reorder freely.
@@ -130,15 +132,12 @@ pub fn date(published: DateTime<Utc>) -> String {
         // Translators: a date in another year, as in "Oct 27, 2025".
         gettext("%b %-d, %Y")
     };
-    glib::DateTime::from_unix_local(published.timestamp())
-        .and_then(|d| d.format(&format))
-        .map(String::from)
-        .unwrap_or_default()
+    local.format(&format).map(String::from).unwrap_or_default()
 }
 
 /// When a sync last finished: "Today at 14:05", or "Oct 27 at 14:05".
-pub fn synced_at(at: DateTime<Utc>) -> String {
-    let Some(local) = glib::DateTime::from_unix_local(at.timestamp()).ok() else {
+pub fn synced_at(at: Timestamp) -> String {
+    let Some(local) = glib::DateTime::from_unix_local(at.as_second()).ok() else {
         return String::new();
     };
     // Translators: a time of day in GLib's strftime format, as in "14:05".

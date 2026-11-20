@@ -41,7 +41,7 @@ pub(in crate::app) fn search(
 #[cfg(test)]
 mod tests {
     use beacon_core::model::{EpisodeInfo, ParsedEpisode, ShowInfo};
-    use chrono::{TimeZone, Utc};
+
     use url::Url;
 
     use super::*;
@@ -49,7 +49,7 @@ mod tests {
 
     #[test]
     fn each_section_finds_only_its_own() {
-        let now = Utc.with_ymd_and_hms(2026, 11, 10, 12, 0, 0).unwrap();
+        let now = "2026-11-10T12:00:00Z".parse::<jiff::Timestamp>().unwrap();
         let mut store = Store::open_in_memory().unwrap();
         let show = |store: &mut Store, url: &str, title: &str| {
             let info = ShowInfo {

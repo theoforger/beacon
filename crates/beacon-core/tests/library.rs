@@ -15,14 +15,14 @@ use beacon_core::services::downloads::Downloader;
 use beacon_core::services::feeds::FeedClient;
 use beacon_core::services::{download_client, http_client, library::Library};
 use beacon_core::store::{Store, SyncStats};
-use chrono::{DateTime, TimeZone, Utc};
 use httpmock::prelude::*;
+use jiff::Timestamp;
 use url::Url;
 
-struct FixedClock(DateTime<Utc>);
+struct FixedClock(Timestamp);
 
 impl Clock for FixedClock {
-    fn now(&self) -> DateTime<Utc> {
+    fn now(&self) -> Timestamp {
         self.0
     }
 }
@@ -55,7 +55,7 @@ struct Setup {
 fn library_with(store: Store) -> Setup {
     let cache = tempfile::tempdir().unwrap();
     let http = http_client();
-    let clock = FixedClock(Utc.with_ymd_and_hms(2026, 10, 28, 12, 0, 0).unwrap());
+    let clock = FixedClock("2026-10-28T12:00:00Z".parse::<jiff::Timestamp>().unwrap());
     let library = Library::new(
         store,
         FeedClient::new(http.clone()),

@@ -5,7 +5,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use rusqlite::{Connection, OptionalExtension, params};
 use url::Url;
 
@@ -24,7 +24,9 @@ pub struct DeletedShow {
     pub downloads: Vec<std::path::PathBuf>,
 }
 
-use self::rows::{EPISODE_COLUMNS, SHOW_COLUMNS, episode_from_row, episode_params, show_from_row};
+use self::rows::{
+    EPISODE_COLUMNS, SHOW_COLUMNS, Stamp, episode_from_row, episode_params, show_from_row,
+};
 use crate::error::StoreError;
 use crate::model::{Chapter, Episode, EpisodeId, ParsedEpisode, Show, ShowId, ShowInfo};
 use crate::services::feeds::Validators;
@@ -113,7 +115,7 @@ impl Store {
         &self,
         feed_url: &Url,
         info: &ShowInfo,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Result<ShowId, StoreError> {
         self.conn.execute(
             "INSERT INTO shows (feed_url, title, author, description, link, image_url, category,
@@ -127,7 +129,7 @@ impl Store {
                 info.link,
                 info.image_url,
                 info.category,
-                now
+                Stamp(now)
             ],
         )?;
         Ok(ShowId(self.conn.last_insert_rowid()))
@@ -137,7 +139,7 @@ impl Store {
         &self,
         id: ShowId,
         info: &ShowInfo,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Result<(), StoreError> {
         self.conn.execute(
             "UPDATE shows SET title = ?2, author = ?3, description = ?4, link = ?5,
@@ -151,7 +153,7 @@ impl Store {
                 info.link,
                 info.image_url,
                 info.category,
-                now
+                Stamp(now)
             ],
         )?;
         Ok(())
@@ -191,10 +193,10 @@ impl Store {
     }
 
     /// The show's feed was fetched at `now` and had not changed.
-    pub fn mark_refreshed(&self, id: ShowId, now: DateTime<Utc>) -> Result<(), StoreError> {
+    pub fn mark_refreshed(&self, id: ShowId, now: Timestamp) -> Result<(), StoreError> {
         self.conn.execute(
             "UPDATE shows SET last_refreshed_at = ?2 WHERE id = ?1",
-            params![id.0, now],
+            params![id.0, Stamp(now)],
         )?;
         Ok(())
     }
@@ -235,7 +237,7 @@ impl Store {
         &mut self,
         show_id: ShowId,
         episodes: &[ParsedEpisode],
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Result<SyncStats, StoreError> {
         let tx = self.conn.transaction()?;
         let mut stats = SyncStats::default();
@@ -274,7 +276,7 @@ impl Store {
                     None => {
                         let mut values = episode_params(show_id.0, info);
                         values.push(Box::new(info.guid.clone()));
-                        values.push(Box::new(now));
+                        values.push(Box::new(Stamp(now)));
                         insert.execute(rusqlite::params_from_iter(values))?;
                         stats.added += 1;
                         tx.last_insert_rowid()

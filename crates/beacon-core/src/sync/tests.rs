@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use chrono::{TimeZone, Utc};
+use jiff::Timestamp;
 
 use super::nextcloud::server_url;
 use super::*;
@@ -45,7 +45,7 @@ fn reads_actions_in_either_case_with_or_without_a_zone() {
     assert_eq!(first.guid.as_deref(), Some("s01e20-example-org"));
     assert_eq!(
         first.timestamp,
-        Utc.with_ymd_and_hms(2009, 12, 12, 9, 0, 0).unwrap()
+        "2009-12-12T09:00:00Z".parse::<jiff::Timestamp>().unwrap()
     );
     assert_eq!(
         (first.started, first.position, first.total),
@@ -55,7 +55,7 @@ fn reads_actions_in_either_case_with_or_without_a_zone() {
     assert_eq!(second.guid, None);
     assert_eq!(
         second.timestamp,
-        Utc.with_ymd_and_hms(2009, 12, 12, 8, 0, 0).unwrap()
+        "2009-12-12T08:00:00Z".parse::<jiff::Timestamp>().unwrap()
     );
     assert_eq!(
         (second.started, second.position, second.total),
@@ -74,7 +74,7 @@ fn writes_actions_upper_case_utc_without_a_zone() {
         episode: "http://example.com/1.mp3".to_owned(),
         guid: None,
         action: ActionKind::Play,
-        timestamp: Utc.with_ymd_and_hms(2026, 11, 10, 8, 30, 5).unwrap(),
+        timestamp: "2026-11-10T08:30:05Z".parse::<jiff::Timestamp>().unwrap(),
         started: None,
         position: Some(120),
         total: Some(500),
@@ -108,7 +108,7 @@ fn play(position: Option<u64>, total: Option<u64>) -> EpisodeAction {
         episode: String::new(),
         guid: None,
         action: ActionKind::Play,
-        timestamp: Utc::now(),
+        timestamp: Timestamp::now(),
         started: None,
         position,
         total,

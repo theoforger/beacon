@@ -12,8 +12,8 @@ use std::time::Duration;
 use beacon_core::ItunesError;
 use beacon_core::model::ShowId;
 use beacon_core::services::itunes::DirectoryShow;
-use chrono::Utc;
 use gtk::prelude::*;
+use jiff::Timestamp;
 use url::Url;
 
 use super::{NARROWEST, episode, first, minimum_width, run_until, window};
@@ -50,7 +50,7 @@ fn page_data() -> ShowPageData {
                 ..Default::default()
             },
             cover_path: None,
-            subscribed_at: Utc::now(),
+            subscribed_at: Timestamp::now(),
             last_refreshed_at: None,
         },
         prefs: Default::default(),

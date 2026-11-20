@@ -10,7 +10,7 @@ pub mod service;
 
 use std::future::Future;
 
-use chrono::{DateTime, NaiveDateTime, Utc};
+use jiff::{Timestamp, tz::TimeZone};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use url::Url;
 
@@ -115,7 +115,7 @@ pub struct EpisodeAction {
     pub guid: Option<String>,
     pub action: ActionKind,
     #[serde(serialize_with = "write_time", deserialize_with = "read_time")]
-    pub timestamp: DateTime<Utc>,
+    pub timestamp: Timestamp,
     #[serde(default, serialize_with = "write_secs", deserialize_with = "read_secs")]
     pub started: Option<u64>,
     #[serde(default, serialize_with = "write_secs", deserialize_with = "read_secs")]
@@ -136,30 +136,32 @@ pub fn finished(action: &EpisodeAction) -> bool {
 }
 
 /// UTC without a zone, which every nextcloud-gpodder version reads.
-fn write_time<S: Serializer>(time: &DateTime<Utc>, serializer: S) -> Result<S::Ok, S::Error> {
-    serializer.serialize_str(&time.format("%Y-%m-%dT%H:%M:%S").to_string())
+fn write_time<S: Serializer>(time: &Timestamp, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(&time.strftime("%Y-%m-%dT%H:%M:%S").to_string())
 }
 
 /// UTC with or without a zone (servers since 3.11.0 send one), fractions
 /// of a second allowed.
-fn read_time<'de, D: Deserializer<'de>>(deserializer: D) -> Result<DateTime<Utc>, D::Error> {
+fn read_time<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Timestamp, D::Error> {
     let text = String::deserialize(deserializer)?;
     parse_time(&text).ok_or_else(|| serde::de::Error::custom(format!("not a time: {text}")))
 }
 
-pub(crate) fn parse_time(text: &str) -> Option<DateTime<Utc>> {
+pub(crate) fn parse_time(text: &str) -> Option<Timestamp> {
     let text = text.trim();
-    DateTime::parse_from_rfc3339(text)
-        .map(|t| t.with_timezone(&Utc))
+    text.parse::<Timestamp>()
         .ok()
         .or_else(|| {
-            NaiveDateTime::parse_from_str(text, "%Y-%m-%dT%H:%M:%S%.f")
+            jiff::civil::DateTime::strptime("%Y-%m-%dT%H:%M:%S%.f", text)
+                .ok()?
+                .to_zoned_datetime(TimeZone::UTC)
                 .ok()
-                .map(|t| t.and_utc())
+                .map(|t| t.timestamp())
         })
         .or_else(|| {
-            DateTime::parse_from_str(text, "%Y-%m-%dT%H:%M:%S%.f%z")
-                .map(|t| t.with_timezone(&Utc))
+            jiff::fmt::strtime::parse("%Y-%m-%dT%H:%M:%S%.f%z", text)
+                .ok()?
+                .to_timestamp()
                 .ok()
         })
 }

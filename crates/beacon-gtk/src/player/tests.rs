@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use beacon_core::model::{EpisodeInfo, ParsedEpisode, ShowInfo};
 use beacon_core::playback;
 use beacon_core::store::Store;
-use chrono::Utc;
+use jiff::Timestamp;
 use url::Url;
 
 use super::*;
@@ -73,7 +73,7 @@ fn playback_resumes_where_it_was_paused_after_closing() {
         .insert_show(
             &Url::parse("https://example.com/feed.xml").unwrap(),
             &ShowInfo::default(),
-            Utc::now(),
+            Timestamp::now(),
         )
         .unwrap();
     let parsed = ParsedEpisode {
@@ -84,7 +84,9 @@ fn playback_resumes_where_it_was_paused_after_closing() {
         },
         chapters: Vec::new(),
     };
-    store.sync_episodes(show, &[parsed], Utc::now()).unwrap();
+    store
+        .sync_episodes(show, &[parsed], Timestamp::now())
+        .unwrap();
     let id = store.episodes(show).unwrap()[0].id;
     let uri = fixture_uri();
 

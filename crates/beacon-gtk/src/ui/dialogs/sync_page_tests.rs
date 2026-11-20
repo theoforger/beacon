@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use chrono::Utc;
+use jiff::Timestamp;
 
 use super::*;
 
@@ -84,7 +84,7 @@ pub(crate) fn the_sync_page_shows_each_state() {
         user: "ada".into(),
         server: "https://cloud.example.com/".into(),
         active: true,
-        last_synced: Some(Utc::now()),
+        last_synced: Some(Timestamp::now()),
         syncing: true,
     }));
     assert_eq!(

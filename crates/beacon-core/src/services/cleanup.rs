@@ -6,7 +6,7 @@
 //! Delete Played Episodes off, from when the download finished. Queued
 //! episodes, and the one playing, are never deleted.
 
-use chrono::{DateTime, Duration, Utc};
+use jiff::{SignedDuration, Timestamp};
 
 use crate::model::Episode;
 
@@ -35,7 +35,7 @@ impl Default for CleanupPolicy {
 impl CleanupPolicy {
     /// Whether `episode`'s download is old enough to delete at `now`. Says
     /// nothing of the queue, which the caller keeps.
-    pub fn expired(&self, episode: &Episode, now: DateTime<Utc>) -> bool {
+    pub fn expired(&self, episode: &Episode, now: Timestamp) -> bool {
         let state = &episode.state;
         if !self.enabled || state.download_path.is_none() {
             return false;
@@ -48,19 +48,19 @@ impl CleanupPolicy {
         } else {
             state.downloaded_at
         };
-        since.is_some_and(|since| now - since >= Duration::days(i64::from(self.after_days)))
+        since.is_some_and(|since| {
+            now.duration_since(since) >= SignedDuration::from_hours(24 * i64::from(self.after_days))
+        })
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use chrono::TimeZone;
-
     use super::*;
     use crate::model::{EpisodeId, EpisodeInfo, EpisodeState, ShowId};
 
-    fn now() -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 11, 10, 12, 0, 0).unwrap()
+    fn now() -> Timestamp {
+        "2026-11-10T12:00:00Z".parse::<jiff::Timestamp>().unwrap()
     }
 
     /// Downloaded `downloaded` days ago, played `played` days ago if at all.
@@ -71,9 +71,9 @@ mod tests {
             info: EpisodeInfo::default(),
             state: EpisodeState {
                 played: played.is_some(),
-                played_at: played.map(|days| now() - Duration::days(days)),
+                played_at: played.map(|days| now() - SignedDuration::from_hours(24 * days)),
                 download_path: Some("/downloads/1.mp3".into()),
-                downloaded_at: Some(now() - Duration::days(downloaded)),
+                downloaded_at: Some(now() - SignedDuration::from_hours(24 * downloaded)),
                 ..Default::default()
             },
             added_at: now(),

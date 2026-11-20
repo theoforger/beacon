@@ -9,7 +9,7 @@ use beacon_core::StoreError;
 use beacon_core::model::{Episode, EpisodeId, ShowPrefs};
 use beacon_core::queue::{self, Source, UpNext};
 use beacon_core::store::Store;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
 use super::Context;
 use crate::navigation::Location;
@@ -22,7 +22,7 @@ pub(in crate::app) const FROM_SOURCE_SHOWN: usize = 10;
 /// Where a list's order comes from when it is read again.
 #[derive(Debug, Clone, Copy)]
 pub(in crate::app) struct Lists {
-    pub now: DateTime<Utc>,
+    pub now: Timestamp,
     pub new_prefs: ShowPrefs,
 }
 
@@ -151,14 +151,14 @@ fn source_name(context: &Context, source: Source) -> String {
 #[cfg(test)]
 mod tests {
     use beacon_core::model::{EpisodeInfo, ParsedEpisode, ShowInfo};
-    use chrono::{Duration, TimeZone};
+    use jiff::SignedDuration;
     use url::Url;
 
     use super::*;
 
     /// A show of three episodes a day apart, the newest first on its page.
     fn library() -> (Store, beacon_core::model::ShowId, Vec<EpisodeId>, Lists) {
-        let now = Utc.with_ymd_and_hms(2026, 11, 2, 12, 0, 0).unwrap();
+        let now = "2026-11-02T12:00:00Z".parse::<jiff::Timestamp>().unwrap();
         let mut store = Store::open_in_memory().unwrap();
         let url = Url::parse("https://example.com/feed.xml").unwrap();
         let info = ShowInfo {
@@ -171,7 +171,7 @@ mod tests {
                 info: EpisodeInfo {
                     guid: format!("e{day}"),
                     title: format!("Day {day}"),
-                    published: Some(now - Duration::days(3 - day)),
+                    published: Some(now - SignedDuration::from_hours(24 * (3 - day))),
                     ..Default::default()
                 },
                 chapters: Vec::new(),

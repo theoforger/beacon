@@ -15,20 +15,20 @@ use beacon_core::services::downloads::Downloader;
 use beacon_core::services::feeds::FeedClient;
 use beacon_core::services::{download_client, http_client, library::Library};
 use beacon_core::store::Store;
-use chrono::{DateTime, Duration, TimeZone, Utc};
 use httpmock::prelude::*;
+use jiff::Timestamp;
 use url::Url;
 
-struct FixedClock(DateTime<Utc>);
+struct FixedClock(Timestamp);
 
 impl Clock for FixedClock {
-    fn now(&self) -> DateTime<Utc> {
+    fn now(&self) -> Timestamp {
         self.0
     }
 }
 
-fn now() -> DateTime<Utc> {
-    Utc.with_ymd_and_hms(2026, 10, 29, 12, 0, 0).unwrap()
+fn now() -> Timestamp {
+    "2026-10-29T12:00:00Z".parse::<jiff::Timestamp>().unwrap()
 }
 
 async fn subscribed(
@@ -306,13 +306,22 @@ async fn the_new_view_sees_recent_episodes_in_recency_groups() {
     let (library, _show) =
         subscribed(&server, "seasons.xml", Store::open_in_memory().unwrap()).await;
     library.with_store(|store| {
-        let since = now() - Duration::days(browse::NEW_VIEW_DAYS);
-        let today = now().date_naive();
+        let since = now() - jiff::SignedDuration::from_hours(24 * browse::NEW_VIEW_DAYS);
+        let today = now().to_zoned_datetime(jiff::tz::TimeZone::UTC).date();
         let groups: Vec<_> = store
             .recent_episodes(since)
             .unwrap()
             .iter()
-            .map(|e| browse::recency_group(e.info.published.unwrap().date_naive(), today))
+            .map(|e| {
+                browse::recency_group(
+                    e.info
+                        .published
+                        .unwrap()
+                        .to_zoned_datetime(jiff::tz::TimeZone::UTC)
+                        .date(),
+                    today,
+                )
+            })
             .collect();
         // 27 October is two days before the fixed clock; 20 October nine.
         assert!(matches!(groups[0], Some(RecencyGroup::Weekday(_))));

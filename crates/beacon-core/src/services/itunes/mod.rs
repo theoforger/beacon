@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::Deserialize;
 use url::Url;
 
@@ -50,7 +50,7 @@ pub struct DirectoryShow {
     pub genre: Option<String>,
     pub episode_count: Option<u32>,
     /// When the newest episode came out.
-    pub latest: Option<DateTime<Utc>>,
+    pub latest: Option<Timestamp>,
     /// The show's page on Apple Podcasts.
     pub store_url: Option<Url>,
 }
@@ -166,10 +166,7 @@ impl RawResult {
             artwork: web_url(self.artwork_url100.as_deref()),
             genre: non_empty(self.primary_genre_name),
             episode_count: self.track_count,
-            latest: self
-                .release_date
-                .and_then(|d| DateTime::parse_from_rfc3339(&d).ok())
-                .map(|d| d.with_timezone(&Utc)),
+            latest: self.release_date.and_then(|d| d.parse::<Timestamp>().ok()),
             store_url: web_url(self.collection_view_url.as_deref()),
         })
     }

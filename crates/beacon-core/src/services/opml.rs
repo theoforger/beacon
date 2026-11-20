@@ -9,7 +9,7 @@
 
 use std::collections::HashSet;
 
-use chrono::{DateTime, Utc};
+use jiff::{Timestamp, fmt::rfc2822, tz::TimeZone};
 use quick_xml::events::{BytesDecl, BytesText, Event};
 use quick_xml::{Reader, Writer, XmlVersion};
 use url::Url;
@@ -170,7 +170,7 @@ pub fn plan(feeds: Vec<OpmlFeed>, subscribed: &[Url]) -> ImportPlan {
 const EXPORT_TITLE: &str = "Beacon Subscriptions";
 
 /// `shows` as an OPML 2.0 document, created at `now`.
-pub fn write(shows: &[Show], now: DateTime<Utc>) -> String {
+pub fn write(shows: &[Show], now: Timestamp) -> String {
     let mut writer = Writer::new_with_indent(Vec::new(), b' ', 2);
     // Writing to a `Vec` cannot fail.
     let _ = write_document(&mut writer, shows, now);
@@ -182,7 +182,7 @@ pub fn write(shows: &[Show], now: DateTime<Utc>) -> String {
 fn write_document(
     writer: &mut Writer<Vec<u8>>,
     shows: &[Show],
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> std::io::Result<()> {
     writer.write_event(Event::Decl(BytesDecl::new("1.0", Some("UTF-8"), None)))?;
     writer
@@ -197,7 +197,10 @@ fn write_document(
                         .write_text_content(BytesText::new(EXPORT_TITLE))?;
                     writer
                         .create_element("dateCreated")
-                        .write_text_content(BytesText::new(&now.to_rfc2822()))?;
+                        .write_text_content(BytesText::new(
+                            &rfc2822::to_string(&now.to_zoned_datetime(TimeZone::UTC))
+                                .unwrap_or_default(),
+                        ))?;
                     Ok(())
                 })?;
             writer

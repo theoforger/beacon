@@ -8,11 +8,11 @@
 
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use rusqlite::{OptionalExtension, params};
 use url::Url;
 
-use super::Store;
+use super::{Stamp, Store};
 use crate::error::StoreError;
 use crate::model::{EpisodeId, ShowId};
 use crate::sync::{ActionKind, EpisodeAction, SubscriptionChanges, finished, normalize_url};
@@ -27,7 +27,7 @@ pub struct SyncAccount {
     /// The server's timestamps of the last changes fetched, for `since`.
     pub subscriptions_since: Option<i64>,
     pub actions_since: Option<i64>,
-    pub last_synced: Option<DateTime<Utc>>,
+    pub last_synced: Option<Timestamp>,
     /// Which login this is: each one gets a new number, so a sync from an
     /// earlier one (Log Out meanwhile) leaves it alone.
     pub login: i64,
@@ -79,8 +79,7 @@ impl PendingPlay {
             episode: self.episode_url.clone(),
             guid: (self.guid != self.episode_url).then(|| self.guid.clone()),
             action: ActionKind::Play,
-            timestamp: DateTime::from_timestamp(self.changed_at.max(not_before), 0)
-                .unwrap_or_default(),
+            timestamp: Timestamp::from_second(self.changed_at.max(not_before)).unwrap_or_default(),
             started: u64::try_from(self.started).ok(),
             position: u64::try_from(self.position).ok(),
             total: u64::try_from(self.total).ok().filter(|t| *t > 0),
@@ -138,7 +137,7 @@ impl Store {
                         active: row.get(2)?,
                         subscriptions_since: row.get(3)?,
                         actions_since: row.get(4)?,
-                        last_synced: row.get(5)?,
+                        last_synced: super::rows::maybe_time(row, 5)?,
                         login: row.get(6)?,
                     })
                 },
@@ -320,7 +319,7 @@ impl Store {
         mark: PendingMark,
         subscriptions_since: i64,
         actions_since: i64,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Result<bool, StoreError> {
         let tx = self.conn.unchecked_transaction()?;
         if !self.is_signed_in_as(mark)? {
@@ -336,7 +335,7 @@ impl Store {
         tx.execute(
             "UPDATE sync_account SET subscriptions_since = ?1, actions_since = ?2,
                  last_synced_at = ?3",
-            params![subscriptions_since, actions_since, now],
+            params![subscriptions_since, actions_since, Stamp(now)],
         )?;
         tx.commit()?;
         Ok(true)
@@ -362,7 +361,7 @@ impl Store {
                 stmt.execute(params![
                     action.podcast,
                     action.episode,
-                    action.timestamp.timestamp(),
+                    action.timestamp.as_second(),
                     sent_position(action),
                 ])?;
             }
@@ -379,7 +378,7 @@ impl Store {
             params![
                 action.podcast,
                 action.episode,
-                action.timestamp.timestamp(),
+                action.timestamp.as_second(),
                 sent_position(action),
             ],
             |row| row.get(0),
@@ -461,7 +460,7 @@ impl Store {
                 |row| row.get(0),
             )
             .optional()?;
-        if local.is_some_and(|at| at > action.timestamp.timestamp()) {
+        if local.is_some_and(|at| at > action.timestamp.as_second()) {
             return Ok(Applied::LocalNewer);
         }
         let state = |store: &Store| -> Result<(bool, i64), StoreError> {

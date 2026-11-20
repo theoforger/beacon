@@ -214,7 +214,7 @@ impl Selection {
 #[cfg(test)]
 mod tests {
     use beacon_core::model::{Episode, EpisodeInfo, EpisodeState, ShowId};
-    use chrono::Utc;
+    use jiff::Timestamp;
 
     use super::*;
 
@@ -225,7 +225,7 @@ mod tests {
                 show_id: ShowId(1),
                 info: EpisodeInfo::default(),
                 state: EpisodeState::default(),
-                added_at: Utc::now(),
+                added_at: Timestamp::now(),
             },
             show_title: String::new(),
             cover: None,

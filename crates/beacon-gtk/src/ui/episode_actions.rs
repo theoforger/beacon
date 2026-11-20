@@ -109,7 +109,7 @@ pub fn item() -> EpisodeItem {
             show_id: ShowId(1),
             info: EpisodeInfo::default(),
             state: EpisodeState::default(),
-            added_at: chrono::Utc::now(),
+            added_at: jiff::Timestamp::now(),
         },
         show_title: String::new(),
         cover: None,

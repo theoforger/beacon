@@ -16,21 +16,22 @@ use beacon_core::services::downloads::{Downloader, Progress};
 use beacon_core::services::feeds::FeedClient;
 use beacon_core::services::{download_client, http_client, library::Library};
 use beacon_core::store::Store;
-use chrono::{DateTime, Duration, TimeZone, Utc};
 use httpmock::prelude::*;
+use jiff::SignedDuration;
+use jiff::Timestamp;
 use url::Url;
 
 /// A clock the test moves on.
-struct TestClock(Mutex<DateTime<Utc>>);
+struct TestClock(Mutex<Timestamp>);
 
 impl Clock for TestClock {
-    fn now(&self) -> DateTime<Utc> {
+    fn now(&self) -> Timestamp {
         *self.0.lock().unwrap()
     }
 }
 
 impl TestClock {
-    fn advance(&self, by: Duration) {
+    fn advance(&self, by: SignedDuration) {
         *self.0.lock().unwrap() += by;
     }
 }
@@ -63,7 +64,7 @@ async fn subscribed(server: &MockServer) -> Setup {
         .await;
     let dir = tempfile::tempdir().unwrap();
     let clock = Arc::new(TestClock(Mutex::new(
-        Utc.with_ymd_and_hms(2026, 11, 10, 12, 0, 0).unwrap(),
+        "2026-11-10T12:00:00Z".parse::<jiff::Timestamp>().unwrap(),
     )));
     let http = http_client();
     let library = Library::new(
@@ -358,11 +359,11 @@ async fn old_downloads_are_deleted_but_queued_ones_kept() {
     };
 
     // Six days on, nothing is old enough.
-    setup.clock.advance(Duration::days(6));
+    setup.clock.advance(SignedDuration::from_hours(24 * 6));
     assert_eq!(setup.library.clean_downloads(policy, &[]).unwrap(), 0);
     // A week on, the played download goes; the queued one stays, and so
     // does one kept as playing.
-    setup.clock.advance(Duration::days(1));
+    setup.clock.advance(SignedDuration::from_hours(24));
     assert_eq!(setup.library.clean_downloads(policy, &[newer]).unwrap(), 0);
     assert_eq!(setup.library.clean_downloads(policy, &[]).unwrap(), 1);
     assert!(!files[0].exists());
