@@ -39,17 +39,6 @@ pub struct Progress {
 }
 
 impl Progress {
-    /// The share received, once the size is known.
-    pub fn fraction(&self) -> Option<f64> {
-        let total = self.total.load(Ordering::Relaxed);
-        (total > 0).then(|| {
-            // Bytes as floats: exact enough for a progress bar.
-            #[allow(clippy::cast_precision_loss)]
-            let share = self.received.load(Ordering::Relaxed) as f64 / total as f64;
-            share.min(1.0)
-        })
-    }
-
     /// The whole size, once the server has said it.
     pub fn total(&self) -> Option<u64> {
         Some(self.total.load(Ordering::Relaxed)).filter(|total| *total > 0)
@@ -451,11 +440,11 @@ mod tests {
     }
 
     #[test]
-    fn progress_is_a_share_once_the_size_is_known() {
+    fn progress_has_no_total_until_the_size_is_known() {
         let progress = Progress::default();
-        assert_eq!(progress.fraction(), None);
+        assert_eq!(progress.total(), None);
         progress.total.store(200, Ordering::Relaxed);
         progress.received.store(50, Ordering::Relaxed);
-        assert_eq!(progress.fraction(), Some(0.25));
+        assert_eq!((progress.received(), progress.total()), (50, Some(200)));
     }
 }

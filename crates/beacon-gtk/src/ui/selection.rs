@@ -62,7 +62,8 @@ impl Selection {
         self.inner.chosen.borrow().len()
     }
 
-    /// Whether every episode the page lists is selected.
+    /// Whether every episode the page lists is selected, for tests.
+    #[cfg(test)]
     pub fn all_selected(&self) -> bool {
         let items = self.inner.items.borrow();
         !items.is_empty() && self.count() == items.len()

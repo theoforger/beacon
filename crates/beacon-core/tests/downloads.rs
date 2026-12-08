@@ -110,7 +110,8 @@ async fn an_episode_downloads_and_is_recorded() {
     let path = setup.library.download(id, &progress).await.unwrap();
     assert_eq!(std::fs::read(&path).unwrap(), audio());
     assert_eq!(path, setup.downloads().join(format!("{}.mp3", id.0)));
-    assert_eq!(progress.fraction(), Some(1.0));
+    let size = audio().len() as u64;
+    assert_eq!((progress.received(), progress.total()), (size, Some(size)));
     let state = setup
         .library
         .with_store(|store| store.episode(id).unwrap().unwrap().state);

@@ -14,20 +14,20 @@ workspace = true
 
 [dependencies]
 futures-util = "0.3.34"
-jiff = "1.0.1"
-linkify = "0.11.0"
-oo7 = "0.7.1"
+jiff = "1.1.0"
+linkify = "0.12.0"
+oo7 = "0.7.3"
 quick-xml = "0.42.0"
 reqwest = { version = "0.13.5", features = ["gzip", "stream"] }
 rss = { version = "2.1.2", default-features = false }
-rusqlite = { version = "0.41", features = ["url"] }
+rusqlite = { version = "0.43", features = ["url"] }
 scraper = "0.29.0"
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
-sha2 = "0.11.1"
+serde_json = "1.0.157"
+sha2 = "0.11.3"
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["fs", "io-util", "sync", "time"] }
-url = "2.5.8"
+url = "2.5.9"
 
 [dev-dependencies]
 httpmock = "0.9.0"
