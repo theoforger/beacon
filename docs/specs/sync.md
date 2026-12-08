@@ -54,7 +54,7 @@ Log Out removes the account from the library, then sends `DELETE /ocs/v2.php/cor
 SQLite triggers record every change while an active account exists, so nothing depends on each call site remembering:
 
 - inserting a show records `add`, deleting one records `remove`, and each cancels a pending opposite;
-- a change to an episode's `position_secs` or `played` upserts one pending PLAY per episode: the first `started` stays, while `position`, `total` and the time update. Played sends `position = total`; `total` is the duration, or the furthest position seen when the duration is unknown. Marking unplayed records nothing and drops the pending PLAY. Episodes without an enclosure are not recorded.
+- a change to an episode's `position_secs` or `played` upserts one pending PLAY per episode: the first `started` stays, while `position`, `total` and the time update. Played sends `position = total`; `total` is the duration (the feed's, or else the one the player found, kept since 2026-12-08), or the furthest position seen when neither is known. Marking unplayed records nothing and drops the pending PLAY. Episodes without an enclosure are not recorded.
 
 Pending rows copy the feed URL, GUID and enclosure URL, so they survive an unsubscribe.
 

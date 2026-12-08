@@ -222,11 +222,8 @@ impl Store {
     pub fn show(&self, id: ShowId) -> Result<Option<Show>, StoreError> {
         Ok(self
             .conn
-            .query_row(
-                &format!("{SHOW_COLUMNS} WHERE id = ?1"),
-                [id.0],
-                show_from_row,
-            )
+            .prepare_cached(&format!("{SHOW_COLUMNS} WHERE id = ?1"))?
+            .query_row([id.0], show_from_row)
             .optional()?)
     }
 
@@ -242,7 +239,8 @@ impl Store {
 
     /// Insert episodes that are new to the show and refresh the metadata of
     /// known ones. The listener's state is never touched. New episodes start
-    /// unseen.
+    /// unseen. A length the feed does not give keeps the one stored, which
+    /// the player may have found (`learn_duration`).
     pub fn sync_episodes(
         &mut self,
         show_id: ShowId,
@@ -257,13 +255,15 @@ impl Store {
                 tx.prepare_cached("SELECT id FROM episodes WHERE show_id = ?1 AND guid = ?2")?;
             let mut update = tx.prepare_cached(
                 "UPDATE episodes SET title = ?2, description = ?3, published_at = ?4,
-                     duration_secs = ?5, enclosure_url = ?6, enclosure_type = ?7,
+                     duration_secs = coalesce(?5, duration_secs), enclosure_url = ?6,
+                     enclosure_type = ?7,
                      enclosure_length = ?8, season_number = ?9, season_name = ?10,
                      episode_number = ?11, image_url = ?12, chapters_url = ?13
                  WHERE id = ?1 AND (title, description, published_at, duration_secs,
                      enclosure_url, enclosure_type, enclosure_length, season_number,
                      season_name, episode_number, image_url, chapters_url)
-                     IS NOT (?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+                     IS NOT (?2, ?3, ?4, coalesce(?5, duration_secs), ?6, ?7, ?8, ?9, ?10,
+                         ?11, ?12, ?13)",
             )?;
             let mut insert = tx.prepare_cached(
                 "INSERT INTO episodes (show_id, title, description, published_at,
@@ -292,7 +292,11 @@ impl Store {
                         tx.last_insert_rowid()
                     }
                 };
-                if !episode.chapters.is_empty() {
+                // A changed feed is read whole: rewrite only the chapters
+                // that changed, not every episode's.
+                if !episode.chapters.is_empty()
+                    && !same_chapters(&read_chapters(&tx, id)?, &episode.chapters)
+                {
                     write_chapters(&tx, id, &episode.chapters)?;
                 }
             }
@@ -317,11 +321,8 @@ impl Store {
     pub fn episode(&self, id: EpisodeId) -> Result<Option<Episode>, StoreError> {
         Ok(self
             .conn
-            .query_row(
-                &format!("{EPISODE_COLUMNS} WHERE id = ?1"),
-                [id.0],
-                episode_from_row,
-            )
+            .prepare_cached(&format!("{EPISODE_COLUMNS} WHERE id = ?1"))?
+            .query_row([id.0], episode_from_row)
             .optional()?)
     }
 
@@ -357,21 +358,7 @@ impl Store {
     }
 
     pub fn chapters(&self, episode_id: EpisodeId) -> Result<Vec<Chapter>, StoreError> {
-        let mut stmt = self.conn.prepare_cached(
-            "SELECT start_ms, title, url, image_url FROM chapters
-             WHERE episode_id = ?1 ORDER BY start_ms",
-        )?;
-        let chapters = stmt
-            .query_map([episode_id.0], |row| {
-                Ok(Chapter {
-                    start: Duration::from_millis(row.get::<_, i64>(0)? as u64),
-                    title: row.get(1)?,
-                    url: row.get(2)?,
-                    image_url: row.get(3)?,
-                })
-            })?
-            .collect::<Result<_, _>>()?;
-        Ok(chapters)
+        read_chapters(&self.conn, episode_id.0)
     }
 
     /// Episodes whose title or description match every word of `query`, in
@@ -448,13 +435,45 @@ fn fts_query(query: &str) -> Option<String> {
     (!terms.is_empty()).then(|| terms.join(" "))
 }
 
+/// An episode's chapters, in order.
+fn read_chapters(conn: &Connection, episode_id: i64) -> Result<Vec<Chapter>, StoreError> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT start_ms, title, url, image_url FROM chapters
+         WHERE episode_id = ?1 ORDER BY start_ms",
+    )?;
+    let chapters = stmt
+        .query_map([episode_id], |row| {
+            Ok(Chapter {
+                start: Duration::from_millis(row.get::<_, i64>(0)? as u64),
+                title: row.get(1)?,
+                url: row.get(2)?,
+                image_url: row.get(3)?,
+            })
+        })?
+        .collect::<Result<_, _>>()?;
+    Ok(chapters)
+}
+
+/// Whether `stored` is what writing `chapters` would store, which keeps
+/// their starts to the millisecond.
+fn same_chapters(stored: &[Chapter], chapters: &[Chapter]) -> bool {
+    stored.len() == chapters.len()
+        && stored.iter().zip(chapters).all(|(stored, chapter)| {
+            stored.start.as_millis() == chapter.start.as_millis()
+                && stored.title == chapter.title
+                && stored.url == chapter.url
+                && stored.image_url == chapter.image_url
+        })
+}
+
 /// Replace an episode's chapters with `chapters`.
 fn write_chapters(
     tx: &rusqlite::Transaction<'_>,
     episode_id: i64,
     chapters: &[Chapter],
 ) -> Result<(), StoreError> {
-    tx.execute("DELETE FROM chapters WHERE episode_id = ?1", [episode_id])?;
+    tx.prepare_cached("DELETE FROM chapters WHERE episode_id = ?1")?
+        .execute([episode_id])?;
     let mut insert = tx.prepare_cached(
         "INSERT OR REPLACE INTO chapters (episode_id, start_ms, title, url, image_url)
          VALUES (?1, ?2, ?3, ?4, ?5)",

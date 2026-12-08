@@ -97,9 +97,10 @@ impl EpisodeState {
         !self.seen && !self.played
     }
 
-    /// Started but not finished: shows a progress bar.
+    /// Started but not finished, the first time or heard again: shows a
+    /// progress bar.
     pub fn is_partly_played(&self) -> bool {
-        !self.played && !self.position.is_zero()
+        !self.position.is_zero()
     }
 }
 

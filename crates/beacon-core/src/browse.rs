@@ -345,6 +345,8 @@ mod tests {
         state.position = std::time::Duration::from_secs(60);
         assert!(state.is_partly_played());
         state.played = true;
+        assert!(state.is_partly_played(), "heard again");
+        state.position = std::time::Duration::ZERO;
         assert!(!state.is_partly_played());
     }
 }

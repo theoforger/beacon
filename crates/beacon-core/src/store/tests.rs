@@ -128,6 +128,32 @@ fn mark_seen_except_newest_leaves_one_dot() {
     assert_eq!(unseen, ["c"]);
 }
 
+/// AntennaPod keeps the length its player finds too: it is what sync
+/// sends as the length, and what rows show, when the feed gives none.
+#[test]
+fn a_length_the_player_found_fills_one_the_feed_lacks() {
+    let (mut store, show) = store_with_show();
+    let feed = [episode("a", "A", 1)];
+    store.sync_episodes(show, &feed, now()).unwrap();
+    let id = store.episodes(show).unwrap()[0].id;
+    let length = |store: &Store| store.episode(id).unwrap().unwrap().info.duration;
+    assert_eq!(length(&store), None);
+
+    store.learn_duration(id, Duration::from_secs(1800)).unwrap();
+    assert_eq!(length(&store), Some(Duration::from_secs(1800)));
+    // A refresh of a feed that still gives none keeps it, and is no update.
+    let stats = store.sync_episodes(show, &feed, now()).unwrap();
+    assert_eq!(stats.updated, 0);
+    assert_eq!(length(&store), Some(Duration::from_secs(1800)));
+
+    // The feed's own length wins, and the player's does not replace it.
+    let mut timed = episode("a", "A", 1);
+    timed.info.duration = Some(Duration::from_secs(3000));
+    store.sync_episodes(show, &[timed], now()).unwrap();
+    store.learn_duration(id, Duration::from_secs(1700)).unwrap();
+    assert_eq!(length(&store), Some(Duration::from_secs(3000)));
+}
+
 #[test]
 fn chapters_are_replaced_on_sync() {
     let (mut store, show) = store_with_show();
@@ -156,6 +182,24 @@ fn chapters_are_replaced_on_sync() {
         .map(|c| c.title)
         .collect();
     assert_eq!(titles, ["Cold open", "Why quiet is hard to protect"]);
+}
+
+#[test]
+fn unchanged_chapters_are_not_written_again() {
+    let (mut store, show) = store_with_show();
+    let mut ep = episode("a", "A", 1);
+    ep.chapters = vec![Chapter {
+        // Kept to the millisecond: the rest does not count as a change.
+        start: Duration::from_micros(1_500_400),
+        title: "Cold open".into(),
+        url: None,
+        image_url: None,
+    }];
+    let episodes = std::slice::from_ref(&ep);
+    store.sync_episodes(show, episodes, now()).unwrap();
+    let before = store.conn.total_changes();
+    store.sync_episodes(show, episodes, now()).unwrap();
+    assert_eq!(store.conn.total_changes(), before);
 }
 
 #[test]
@@ -278,6 +322,34 @@ fn positions_are_saved_and_a_finished_episode_starts_over() {
     assert_eq!(state.position, std::time::Duration::ZERO);
     // Finishing is not dequeuing: moving on is the player's job.
     assert_eq!(store.queue().unwrap(), [id]);
+
+    // Heard again to its end: it was played when first finished.
+    let later = now() + jiff::SignedDuration::from_hours(24);
+    store.set_position(id, Duration::from_secs(60)).unwrap();
+    store.finish(id, later).unwrap();
+    let state = store.episode(id).unwrap().unwrap().state;
+    assert_eq!(state.played_at, Some(now()));
+    assert_eq!(state.position, Duration::ZERO);
+}
+
+/// Marked played part way: heard again later, it starts at the beginning.
+#[test]
+fn marking_played_starts_an_episode_over() {
+    let (mut store, show) = store_with_show();
+    store
+        .sync_episodes(show, &[episode("a", "A", 1), episode("b", "B", 2)], now())
+        .unwrap();
+    let ids: Vec<_> = store.episodes(show).unwrap().iter().map(|e| e.id).collect();
+    for id in &ids {
+        store.set_position(*id, Duration::from_secs(90)).unwrap();
+    }
+    store.set_played(ids[0], true, now()).unwrap();
+    store.mark_all_played(show, now()).unwrap();
+    for id in &ids {
+        let state = store.episode(*id).unwrap().unwrap().state;
+        assert!(state.played);
+        assert_eq!(state.position, Duration::ZERO);
+    }
 }
 
 #[test]

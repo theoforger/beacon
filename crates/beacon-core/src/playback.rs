@@ -26,10 +26,12 @@ pub const NEAR_END: Duration = Duration::from_secs(10);
 /// How long playback fades out when the sleep timer runs out.
 pub const FADE: Duration = Duration::from_secs(5);
 
-/// Where an episode starts playing: where it was left, unless it was
-/// finished, played, or left in its last seconds.
+/// Where an episode starts playing: where it was left, unless it was left
+/// in its last seconds. Played ones too: finishing an episode and Mark as
+/// Played both start it over, so one played with a position is being
+/// heard again.
 pub fn resume_position(state: &EpisodeState, duration: Option<Duration>) -> Duration {
-    if state.played || duration.is_some_and(|d| state.position + NEAR_END >= d) {
+    if duration.is_some_and(|d| state.position + NEAR_END >= d) {
         return Duration::ZERO;
     }
     state.position
@@ -198,12 +200,19 @@ mod tests {
         assert_eq!(resume_position(&state(0, false), Some(secs(3000))), secs(0));
     }
 
+    /// Finishing starts an episode over and Mark as Played does too, so a
+    /// played episode with a position is one being heard again.
     #[test]
-    fn played_or_nearly_finished_episodes_start_over() {
+    fn a_played_episode_heard_again_resumes_where_it_was_left() {
         assert_eq!(
             resume_position(&state(754, true), Some(secs(3000))),
-            secs(0)
+            secs(754)
         );
+    }
+
+    #[test]
+    fn finished_or_nearly_finished_episodes_start_over() {
+        assert_eq!(resume_position(&state(0, true), Some(secs(3000))), secs(0));
         assert_eq!(
             resume_position(&state(2995, false), Some(secs(3000))),
             secs(0)

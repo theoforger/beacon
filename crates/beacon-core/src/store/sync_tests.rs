@@ -666,11 +666,13 @@ fn a_length_of_zero_counts_as_unknown() {
     let [play] = plays(&store).try_into().unwrap();
     assert_eq!((play.position, play.total), (120, 120), "as far as it went");
 
-    // In the first sync's snapshot.
+    // In the first sync's snapshot: marking played starts it over, so the
+    // length is the one the player found while it played.
     let mut store = Store::open_in_memory().unwrap();
     let show = add_show(&mut store, FEED, &[episode(Some("g1"), "one", Some(0))]);
     let id = episode_id(&store, show, "one");
-    store.set_position(id, Duration::from_secs(120)).unwrap();
+    store.learn_duration(id, Duration::from_secs(120)).unwrap();
+    store.set_position(id, Duration::from_secs(60)).unwrap();
     store.set_played(id, true, now()).unwrap();
     store
         .set_sync_account(&Url::parse("https://cloud.example.com/").unwrap(), "ada")

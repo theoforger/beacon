@@ -437,8 +437,8 @@ impl Library {
     /// already gone is forgotten too. Returns how many were downloaded.
     pub fn delete_downloads(&self, ids: &[EpisodeId]) -> Result<usize, StoreError> {
         let store = self.lock();
-        let now = self.clock.now();
-        let mut deleted = 0;
+        let mut gone = Vec::new();
+        let mut failed = None;
         for id in ids {
             let Some(path) = store.episode(*id)?.and_then(|e| e.state.download_path) else {
                 continue;
@@ -446,12 +446,20 @@ impl Library {
             match std::fs::remove_file(&path) {
                 Ok(()) => {}
                 Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
-                Err(err) => return Err(err.into()),
+                Err(err) => {
+                    failed = Some(err);
+                    break;
+                }
             }
-            store.set_download(*id, None, now)?;
-            deleted += 1;
+            gone.push(*id);
         }
-        Ok(deleted)
+        // Those deleted before a failure are forgotten all the same, in
+        // one write rather than one each.
+        store.forget_downloads(&gone, self.clock.now())?;
+        match failed {
+            Some(err) => Err(err.into()),
+            None => Ok(gone.len()),
+        }
     }
 
     /// The episode's own cover, downloaded once and then kept with the

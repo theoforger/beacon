@@ -5,6 +5,8 @@
 //! source list is read again in the order its view shows it, filters and
 //! sort included, so what follows is what the user saw follow.
 
+use std::cmp::Reverse;
+
 use beacon_core::StoreError;
 use beacon_core::model::{Episode, EpisodeId, ShowPrefs};
 use beacon_core::queue::{self, Source, UpNext};
@@ -68,9 +70,30 @@ fn source_ids(
                 (None, items) => items.into_iter().map(|i| i.episode.id).collect(),
             }
         }
-        Source::Favorites => store.favorite_episodes()?.iter().map(|e| e.id).collect(),
-        Source::Downloaded => store.downloaded_episodes()?.iter().map(|e| e.id).collect(),
+        Source::Favorites => with_current(store, &store.favorite_episodes()?, current)?,
+        Source::Downloaded => with_current(store, &store.downloaded_episodes()?, current)?,
     })
+}
+
+/// The ids of `list`, newest first as Favorites and Downloaded show it,
+/// with `current` in its place even once it has left the list
+/// (unfavourited, or its download deleted, while it plays).
+fn with_current(
+    store: &Store,
+    list: &[Episode],
+    current: Option<EpisodeId>,
+) -> Result<Vec<EpisodeId>, StoreError> {
+    let mut ids: Vec<EpisodeId> = list.iter().map(|e| e.id).collect();
+    let left = current.filter(|id| !ids.contains(id));
+    if let Some(id) = left
+        && let Some(episode) = store.episode(id)?
+    {
+        // The store's order: `published_at DESC, id DESC`, undated last.
+        let key = |e: &Episode| (Reverse(e.info.published), Reverse(e.id.0));
+        let at = list.partition_point(|e| key(e) < key(&episode));
+        ids.insert(at, id);
+    }
+    Ok(ids)
 }
 
 fn up_next(
@@ -252,5 +275,28 @@ mod tests {
         );
         let data = queue_data(&store, None, Some(page[1]), source, lists).unwrap();
         assert_eq!(title(data.next), Some("Day 1".into()));
+    }
+
+    /// Unfavouriting the playing episode, or deleting its download, takes
+    /// it out of Favorites or Downloaded; what follows it there is still
+    /// what followed it, not the list's top.
+    #[test]
+    fn favorites_and_downloaded_carry_on_after_an_episode_that_left_them() {
+        let (store, _, page, lists) = library();
+        for id in &page {
+            store.set_favorite(*id, true).unwrap();
+            store
+                .set_download(*id, Some(std::path::Path::new("/x.mp3")), lists.now)
+                .unwrap();
+        }
+        store.set_favorite(page[1], false).unwrap();
+        store.set_download(page[1], None, lists.now).unwrap();
+        for source in [Source::Favorites, Source::Downloaded] {
+            assert_eq!(
+                title(next_item(&store, Some(page[1]), Some(source), lists).unwrap()),
+                Some("Day 1".into()),
+                "{source:?}"
+            );
+        }
     }
 }

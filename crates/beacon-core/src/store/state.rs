@@ -17,9 +17,10 @@ use crate::model::{
 };
 
 impl Store {
-    /// Mark one episode played or unplayed. Unplayed starts it from the
-    /// beginning again. The seen flag stays as it is, so the blue dot does
-    /// not come back.
+    /// Mark one episode played or unplayed. Either starts it from the
+    /// beginning again: a played one with a position is one being heard
+    /// again (`playback::resume_position`). The seen flag stays as it is,
+    /// so the blue dot does not come back.
     pub fn set_played(
         &self,
         id: EpisodeId,
@@ -28,7 +29,8 @@ impl Store {
     ) -> Result<(), StoreError> {
         if played {
             self.conn.execute(
-                "UPDATE episodes SET played = 1, played_at = ?2 WHERE id = ?1 AND played = 0",
+                "UPDATE episodes SET played = 1, played_at = ?2, position_secs = 0
+                 WHERE id = ?1 AND played = 0",
                 params![id.0, Stamp(now)],
             )?;
         } else {
@@ -40,10 +42,12 @@ impl Store {
         Ok(())
     }
 
-    /// Mark every episode of a show played. Returns how many changed.
+    /// Mark every episode of a show played, each starting over as one
+    /// marked played does. Returns how many changed.
     pub fn mark_all_played(&self, show: ShowId, now: Timestamp) -> Result<usize, StoreError> {
         Ok(self.conn.execute(
-            "UPDATE episodes SET played = 1, played_at = ?2 WHERE show_id = ?1 AND played = 0",
+            "UPDATE episodes SET played = 1, played_at = ?2, position_secs = 0
+             WHERE show_id = ?1 AND played = 0",
             params![show.0, Stamp(now)],
         )?)
     }
@@ -69,11 +73,29 @@ impl Store {
         Ok(())
     }
 
+    /// The length the player found, kept for an episode whose feed gives
+    /// none, as AntennaPod keeps its player's: rows show it, and sync sends
+    /// it as the length. A length the feed gives is left as it is.
+    pub fn learn_duration(&self, id: EpisodeId, duration: Duration) -> Result<(), StoreError> {
+        self.conn.execute(
+            "UPDATE episodes SET duration_secs = ?2
+             WHERE id = ?1 AND coalesce(duration_secs, 0) = 0",
+            params![id.0, i64::try_from(duration.as_secs()).unwrap_or(i64::MAX)],
+        )?;
+        Ok(())
+    }
+
     /// An episode played to its end: played, and back to the start for the
     /// next listen. The queue is left alone; moving on is the player's job.
+    /// One statement, so the two cannot be half done.
     pub fn finish(&self, id: EpisodeId, now: Timestamp) -> Result<(), StoreError> {
-        self.set_played(id, true, now)?;
-        self.set_position(id, Duration::ZERO)
+        self.conn.execute(
+            "UPDATE episodes SET position_secs = 0, played = 1,
+                 played_at = CASE WHEN played = 0 THEN ?2 ELSE played_at END
+             WHERE id = ?1",
+            params![id.0, Stamp(now)],
+        )?;
+        Ok(())
     }
 
     /// Viewing an episode's details clears its blue dot for good.
@@ -117,13 +139,15 @@ impl Store {
     /// left out; those queued already stay where they are.
     pub fn requeue(&self, ids: &[EpisodeId]) -> Result<(), StoreError> {
         let tx = self.conn.unchecked_transaction()?;
-        for id in ids {
-            tx.execute(
+        {
+            let mut insert = tx.prepare_cached(
                 "INSERT OR IGNORE INTO queue (episode_id, position)
                  SELECT ?1, (SELECT coalesce(max(position), 0) + 1 FROM queue)
                  WHERE EXISTS (SELECT 1 FROM episodes WHERE id = ?1)",
-                [id.0],
             )?;
+            for id in ids {
+                insert.execute([id.0])?;
+            }
         }
         tx.commit()?;
         Ok(())
@@ -134,11 +158,12 @@ impl Store {
     pub fn move_queued(&self, id: EpisodeId, index: usize) -> Result<(), StoreError> {
         let order = crate::queue::moved(&self.queue()?, id, index);
         let tx = self.conn.unchecked_transaction()?;
-        for (position, id) in order.iter().enumerate() {
-            tx.execute(
-                "UPDATE queue SET position = ?2 WHERE episode_id = ?1",
-                params![id.0, i64::try_from(position).unwrap_or(i64::MAX) + 1],
-            )?;
+        {
+            let mut update =
+                tx.prepare_cached("UPDATE queue SET position = ?2 WHERE episode_id = ?1")?;
+            for (position, id) in (1_i64..).zip(&order) {
+                update.execute(params![id.0, position])?;
+            }
         }
         tx.commit()?;
         Ok(())
@@ -176,12 +201,24 @@ impl Store {
         now: Timestamp,
     ) -> Result<(), StoreError> {
         let path = path.map(|p| p.to_string_lossy().into_owned());
-        self.conn.execute(
-            "UPDATE episodes SET download_path = ?2,
-                 downloaded_at = CASE WHEN ?2 IS NULL THEN NULL ELSE ?3 END
-             WHERE id = ?1",
-            params![id.0, path, Stamp(now)],
-        )?;
+        self.conn
+            .prepare_cached(
+                "UPDATE episodes SET download_path = ?2,
+                     downloaded_at = CASE WHEN ?2 IS NULL THEN NULL ELSE ?3 END
+                 WHERE id = ?1",
+            )?
+            .execute(params![id.0, path, Stamp(now)])?;
+        Ok(())
+    }
+
+    /// Forget the downloads of `ids`, whose files are gone, in one
+    /// transaction.
+    pub fn forget_downloads(&self, ids: &[EpisodeId], now: Timestamp) -> Result<(), StoreError> {
+        let tx = self.conn.unchecked_transaction()?;
+        for &id in ids {
+            self.set_download(id, None, now)?;
+        }
+        tx.commit()?;
         Ok(())
     }
 

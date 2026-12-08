@@ -44,7 +44,8 @@ impl CleanupPolicy {
             if !state.played {
                 return false;
             }
-            state.played_at
+            // Downloaded again after it was played: from the download.
+            state.played_at.max(state.downloaded_at)
         } else {
             state.downloaded_at
         };
@@ -102,6 +103,15 @@ mod tests {
         );
         assert!(!policy.expired(&episode(30, Some(6)), now()), "six days");
         assert!(!policy.expired(&episode(30, None), now()), "never played");
+    }
+
+    /// Downloaded again to hear again, an episode played long ago gets its
+    /// days from the download, not none at all.
+    #[test]
+    fn a_played_episode_downloaded_since_counts_from_its_download() {
+        let policy = on(true);
+        assert!(!policy.expired(&episode(1, Some(30)), now()), "a day ago");
+        assert!(policy.expired(&episode(7, Some(30)), now()), "a week ago");
     }
 
     #[test]
